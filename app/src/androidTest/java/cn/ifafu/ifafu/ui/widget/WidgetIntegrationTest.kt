@@ -134,6 +134,17 @@ class WidgetIntegrationTest {
                 }
                 instrumentation.runOnMainSync {
                     val tomorrow = course.copy(start = now + 86400000 + 8 * 3600000, end = now + 86400000 + 9 * 3600000)
+                    // L8 shrinks the instrumentation APK separately. Exercise its own
+                    // date/time accessors so it can't shadow the complete app runtime.
+                    val wallTime = java.time.Instant.ofEpochMilli(tomorrow.start).atZone(java.time.ZoneId.systemDefault())
+                    assertEquals(8, wallTime.hour)
+                    assertEquals(0, wallTime.minute)
+                    assertEquals(10, wallTime.monthValue)
+                    assertEquals(10, wallTime.dayOfMonth)
+                    val later = tomorrow.copy(start = tomorrow.start + 2 * 86400000L, end = tomorrow.end + 2 * 86400000L)
+                    val laterView = ScheduleWidget.render(themed, R.layout.widget_schedule_compact, listOf(later), colors, now)
+                        .apply(themed, FrameLayout(themed))
+                    assertEquals("10月12日上课", laterView.findViewById<TextView>(R.id.widget_countdown).text.toString())
                     val view = ScheduleWidget.render(themed, R.layout.widget_schedule_compact, listOf(tomorrow), colors, now)
                         .apply(themed, FrameLayout(themed))
                     assertEquals("明天8:00上课", view.findViewById<android.widget.TextView>(R.id.widget_countdown).text.toString())
