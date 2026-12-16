@@ -1,5 +1,8 @@
 package cn.ifafu.ifafu.schedule
 
+import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.Calendar
 
 /** Shared by the home screen and widgets; there is no separate widget grace period. */
@@ -21,6 +24,13 @@ object TodaySchedule {
         return events.filter { it.kind in kinds && it.start >= start && it.start < end &&
             (it.start > now || active(it, now)) }.distinctBy { it.uid }.sortedWith(order).take(limit)
     }
+    /** Keep a widget on a single date, even if only one item remains today. */
+    fun display(events: List<ScheduleEvent>, now: Long): List<ScheduleEvent> =
+        today(events, now).ifEmpty {
+            val first = next(events, now) ?: return@ifEmpty emptyList()
+            today(events, dayStart(first.start))
+        }
+
     fun next(events: List<ScheduleEvent>, now: Long) = events.filter { it.kind in kinds && it.start > now }.minWithOrNull(order)
     fun minutesUntil(event: ScheduleEvent, now: Long) = maxOf(0L, (event.start - now + 59999) / 60000)
     fun urgent(event: ScheduleEvent, now: Long) = event.start > now &&
@@ -38,13 +48,29 @@ object TodaySchedule {
         return if (minutes <= 0) "即将$action" else duration(minutes) + "后" + action
     }
     fun label(event: ScheduleEvent, now: Long): String {
+        val zone = ZoneId.systemDefault()
+        val whenEvent = Instant.ofEpochMilli(event.start).atZone(zone)
+        val days = ChronoUnit.DAYS.between(Instant.ofEpochMilli(now).atZone(zone).toLocalDate(), whenEvent.toLocalDate())
+        if (days > 0) {
+            val date = if (days <= 2) {
+                (if (days == 1L) "明天" else "后天") + whenEvent.hour + ":" + whenEvent.minute.toString().padStart(2, '0')
+            } else "${whenEvent.monthValue}月${whenEvent.dayOfMonth}日"
+            return date + when (event.kind) { "course" -> "上课"; "exam" -> "考试"; else -> "开始" }
+        }
         val ongoing = active(event, now)
         val target = if (ongoing) event.end else event.start
         return countdownText(maxOf(0, (target - now + 59999) / 60000), event.kind, ongoing)
     }
-    fun nextTransition(events: List<ScheduleEvent>, now: Long): Long = events.filter { it.kind in kinds }
-        .flatMap { listOf(it.start - (if (it.kind == "exam") 30 else 15) * 60000L, it.start, it.end) }
-        .filter { it > now && it < midnight(now) }.plus(midnight(now) + 1000).minOrNull()!!
+    fun nextTransition(events: List<ScheduleEvent>, now: Long): Long {
+        var next = midnight(now)
+        for (event in events) {
+            if (event.kind !in kinds || event.end <= now) continue
+            if (event.reminderAt > now) next = minOf(next, event.reminderAt)
+            if (event.start > now) next = minOf(next, event.start)
+            next = minOf(next, event.end)
+        }
+        return next
+    }
     fun nextRefresh(events: List<ScheduleEvent>, now: Long): Long {
         val labels = today(events, now).map {
             val target = if (active(it, now)) it.end else it.start

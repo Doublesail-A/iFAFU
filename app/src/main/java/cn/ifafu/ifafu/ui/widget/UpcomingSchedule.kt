@@ -6,6 +6,7 @@ import cn.ifafu.ifafu.schedule.TodaySchedule
 /** Compatibility facade; all home/widget decisions live in TodaySchedule. */
 object UpcomingSchedule {
     fun next(events: List<ScheduleEvent>, now: Long) = TodaySchedule.next(events, now)
+    fun display(events: List<ScheduleEvent>, now: Long) = TodaySchedule.display(events, now)
     fun today(events: List<ScheduleEvent>, now: Long) = TodaySchedule.today(events, now)
     fun minutesUntil(event: ScheduleEvent, now: Long) = TodaySchedule.minutesUntil(event, now)
     fun urgent(event: ScheduleEvent, now: Long) = TodaySchedule.urgent(event, now)

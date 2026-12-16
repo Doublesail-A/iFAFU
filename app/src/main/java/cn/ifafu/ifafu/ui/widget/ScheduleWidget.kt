@@ -29,6 +29,8 @@ import java.util.Date
 import java.util.Locale
 
 object ScheduleWidget {
+    const val EXTRA_EVENT = "widget_event"
+    const val EXTRA_TARGET = "widget_target"
     const val ACTION_REFRESH = "cn.ifafu.ifafu.widget.REFRESH"
     private val providers = listOf(SyllabusWidget::class.java, CompactScheduleWidget::class.java,
         LargeScheduleWidget::class.java)
@@ -59,22 +61,26 @@ object ScheduleWidget {
         val pending = PendingIntent.getBroadcast(context, 4301,
             Intent(context, SyllabusWidget::class.java).setAction(ACTION_REFRESH),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        alarm.cancel(pending)
         WidgetClock.ensure(context, ids.isNotEmpty())
-        if (ids.isEmpty()) { lastRenderStamp = null; nextClockAt = Long.MAX_VALUE; return }
+        if (ids.isEmpty()) {
+            alarm.cancel(pending)
+            lastRenderStamp = null
+            nextClockAt = Long.MAX_VALUE
+            WidgetRefreshService.sync(context, false)
+            return
+        }
         val now = System.currentTimeMillis()
-        val awake = interactive(context)
         val events = ScheduleWidgetStore.load(context)
-        val time = if (awake) UpcomingSchedule.nextRefresh(events, now) else UpcomingSchedule.nextTransition(events, now)
-        nextClockAt = if (awake) time else Long.MAX_VALUE
+        val time = UpcomingSchedule.nextRefresh(events, now)
+        nextClockAt = time
+        WidgetRefreshService.sync(context, true, time)
         // Ordinary non-wakeup alarms have no allow-while-idle quota and never wake a sleeping phone.
         try {
             if (Build.VERSION.SDK_INT < 31 || alarm.canScheduleExactAlarms()) alarm.setExact(AlarmManager.RTC, time, pending)
             else alarm.set(AlarmManager.RTC, time, pending)
         } catch (_: SecurityException) { alarm.set(AlarmManager.RTC, time, pending) }
-        if (!awake) return
-        val today = UpcomingSchedule.today(events, now)
-        val stamp = ids.toString() + today.joinToString { it.toString() + UpcomingSchedule.label(it, now) + UpcomingSchedule.urgent(it, now) } +
+        val visible = UpcomingSchedule.display(events, now)
+        val stamp = ids.toString() + visible.joinToString { it.toString() + UpcomingSchedule.label(it, now) + UpcomingSchedule.urgent(it, now) } +
             ThemePreferences.getTheme(context) + ThemePreferences.getCourseSeed(context) + ThemePreferences.getWallpaperSeed(context) +
             UpcomingSchedule.next(events.filter { it.kind == "course" }, now)?.color + context.resources.configuration
         // TIME_TICK and the fallback deadline may coincide; send only one frame when labels changed.
@@ -87,17 +93,17 @@ object ScheduleWidget {
         val dark = if (Build.VERSION.SDK_INT >= 31) palette(configured(Configuration.UI_MODE_NIGHT_YES), events, now) else null
         ids.forEach { id ->
             val views = if (Build.VERSION.SDK_INT >= 31) RemoteViews(mapOf(
-                SizeF(250f, 60f) to render(context, R.layout.timetable_widget, today, light, now, dark),
-                SizeF(250f, 80f) to render(context, R.layout.timetable_widget, today, light, now, dark, roomy = true),
-                SizeF(110f, 140f) to render(context, R.layout.widget_schedule_compact, today, light, now, dark),
-                SizeF(110f, 180f) to render(context, R.layout.widget_schedule_compact, today, light, now, dark, roomy = true),
-                SizeF(250f, 120f) to render(context, R.layout.widget_schedule_large, today, light, now, dark),
-                SizeF(250f, 150f) to render(context, R.layout.widget_schedule_large, today, light, now, dark, roomy = true)
+                SizeF(250f, 60f) to render(context, R.layout.timetable_widget, visible, light, now, dark),
+                SizeF(250f, 80f) to render(context, R.layout.timetable_widget, visible, light, now, dark, roomy = true),
+                SizeF(110f, 140f) to render(context, R.layout.widget_schedule_compact, visible, light, now, dark),
+                SizeF(110f, 180f) to render(context, R.layout.widget_schedule_compact, visible, light, now, dark, roomy = true),
+                SizeF(250f, 120f) to render(context, R.layout.widget_schedule_large, visible, light, now, dark),
+                SizeF(250f, 150f) to render(context, R.layout.widget_schedule_large, visible, light, now, dark, roomy = true)
             )) else {
                 val options = manager.getAppWidgetOptions(id)
                 val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
                 val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 60)
-                render(context, layoutFor(width, height), today, colors, now,
+                render(context, layoutFor(width, height), visible, colors, now,
                     roomy = if (width >= 250) height >= if (height < 120) 80 else 150 else height >= 180)
             }
             manager.updateAppWidget(id, views)
@@ -134,7 +140,7 @@ object ScheduleWidget {
             else UpcomingSchedule.next(events.filter { it.kind == "course" }, now)?.color
                 ?: ThemePreferences.getCourseSeed(context)
         val dark = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        val scheme = SchemeTonalSpot(Hct.fromInt(seed), dark, 0.0)
+        val scheme = SchemeTonalSpot(Hct.fromInt(seed), dark, 0.1)
         val roles = MaterialDynamicColors()
         return Colors(roles.surfaceContainerLow().getArgb(scheme), roles.onSurface().getArgb(scheme),
             roles.onSurfaceVariant().getArgb(scheme), roles.primary().getArgb(scheme),
@@ -164,10 +170,10 @@ object ScheduleWidget {
             val inset = (6 * context.resources.displayMetrics.density).toInt()
             setViewPadding(R.id.widget_content, inset, inset, inset, inset)
         }
-        val selected = UpcomingSchedule.today(events, now).take(if (layout == R.layout.timetable_widget) 1 else 2)
+        val selected = UpcomingSchedule.display(events, now).take(if (layout == R.layout.timetable_widget) 1 else 2)
         setViewVisibility(R.id.widget_empty, if (selected.isEmpty()) View.VISIBLE else View.GONE)
         setViewVisibility(R.id.widget_content, if (selected.isEmpty()) View.GONE else View.VISIBLE)
-        setTextViewText(R.id.widget_empty, "今天接下来的时间留给自己")
+        setTextViewText(R.id.widget_empty, "暂无后续安排")
         selected.forEachIndexed { index, event ->
             val urgent = UpcomingSchedule.urgent(event, now)
             setViewVisibility(rows[index], View.VISIBLE)
@@ -196,7 +202,7 @@ object ScheduleWidget {
         setOnClickPendingIntent(R.id.widget_root, open(context, selected.firstOrNull()))
     }
 
-    private fun open(context: Context, event: ScheduleEvent?): PendingIntent {
+    internal fun open(context: Context, event: ScheduleEvent?): PendingIntent {
         val destination = when {
             event == null -> -1
             event.kind == "exam" -> Constants.ACTIVITY_EXAM
@@ -204,6 +210,9 @@ object ScheduleWidget {
         }
         val intent = Intent(context, SplashActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .setData(android.net.Uri.Builder().scheme("ifafu").authority("widget")
+                .appendPath(event?.uid ?: "home").build())
+            .putExtra(EXTRA_EVENT, event?.uid)
             .putExtra("from", destination)
         return PendingIntent.getActivity(context, 4400 + destination, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

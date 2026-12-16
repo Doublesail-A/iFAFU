@@ -11,6 +11,7 @@ import cn.ifafu.ifafu.ui.examlist.ExamListActivity
 import cn.ifafu.ifafu.ui.login.LoginActivity
 import cn.ifafu.ifafu.ui.main.MainActivity
 import cn.ifafu.ifafu.ui.timetable.TimetableActivity
+import cn.ifafu.ifafu.ui.widget.ScheduleWidget
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -33,9 +34,14 @@ class SplashActivity : BaseActivity() {
                 Constants.ACTIVITY_EXAM -> ExamListActivity::class.java
                 else -> MainActivity::class.java
             }
-            startActivity(Intent(this@SplashActivity, destination).apply {
-                putExtra(Constants.EXTRA_ORIGIN, Constants.ACTIVITY_SPLASH)
-            })
+            val widget = user != null && (destination == TimetableActivity::class.java ||
+                destination == ExamListActivity::class.java || intent.data?.host == "widget")
+            val target = Intent(this@SplashActivity, if (widget) MainActivity::class.java else destination)
+                .putExtra(Constants.EXTRA_ORIGIN, Constants.ACTIVITY_SPLASH)
+            if (widget) target.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(ScheduleWidget.EXTRA_TARGET, intent.getIntExtra("from", -1))
+                .putExtra(ScheduleWidget.EXTRA_EVENT, intent.getStringExtra(ScheduleWidget.EXTRA_EVENT))
+            startActivity(target)
             overridePendingTransition(0, 0)
             finish()
         }

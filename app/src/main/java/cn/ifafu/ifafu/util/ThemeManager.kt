@@ -30,7 +30,7 @@ object ThemeManager {
         }
         // Android's tonal scheme keeps containers at light/dark role tones rather
         // than copying the seed's mid-tone into every card (SchemeContent).
-        val scheme = SchemeTonalSpot(Hct.fromInt(seed), isNight(activity), 0.0)
+        val scheme = SchemeTonalSpot(Hct.fromInt(seed), isNight(activity), 0.1)
         val applied = ColorResourcesOverride.getInstance()?.applyIfPossible(activity,
             MaterialColorUtilitiesHelper.createColorResourcesIdsToColorValues(scheme)) == true
         if (!applied) activity.setTheme(R.style.AppTheme)

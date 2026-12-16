@@ -14,6 +14,12 @@ class CommentListListMapper : ICommentListMapper {
             return IFResponse.failure("您已经评价过！")
         }
         val document = Jsoup.parse(html)
+        val form = document.selectFirst("form select[name=pjkc]")
+        if (form != null) {
+            val items = form.select("option[value]").toList().filter { it.attr("value").isNotBlank() }
+                .map { CommentItem(it.text(), commentFullUrl = "", formValue = it.attr("value")) }
+            return if (items.isEmpty()) IFResponse.failure("当前没有可评价的课程") else IFResponse.success(items)
+        }
         // 定位到评价列表表格
         val table = document.select("table[id=\"Table2\"]")
         if (table.size == 0) {
@@ -30,6 +36,7 @@ class CommentListListMapper : ICommentListMapper {
             // 一行中每格的的信息
             val tds = element.getElementsByTag("td")
             // 获取课程名字
+            if (tds.size < 2) return@forEach
             val courseName = tds[0].text()
             // 获取老师和评教地址。一门课可能有多个老师。
             val teacherAndUrlElements = tds[1].getElementsByTag("a")
@@ -52,7 +59,7 @@ class CommentListListMapper : ICommentListMapper {
                 }
             }
         }
-        return IFResponse.success(list)
+        return if (list.isEmpty()) IFResponse.failure("未找到可评价的课程，请到网页模式查看") else IFResponse.success(list)
     }
 
 }

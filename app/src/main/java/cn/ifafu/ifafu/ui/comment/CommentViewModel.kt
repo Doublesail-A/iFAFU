@@ -11,7 +11,6 @@ import cn.ifafu.ifafu.repository.UserRepository
 import cn.ifafu.ifafu.ui.common.BaseViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -50,8 +49,7 @@ class CommentViewModel @Inject constructor(
         _listRes.postValue(Resource.Loading("获取评教列表中"))
         val resource = commentRepository.getCommentList()
         resource.onSuccess { success ->
-            val isAnyIncomplete = success.data.any { it.isDone == false }
-            _isAllCompleted.postValue(!isAnyIncomplete)
+            _isAllCompleted.postValue(success.data.isNotEmpty() && success.data.all { it.isDone == true })
         }
         _listRes.postValue(resource)
     }
@@ -83,14 +81,13 @@ class CommentViewModel @Inject constructor(
         withContext(Dispatchers.IO) {
             _autoCommentResult.postValue(Resource.Loading("一键评教中"))
             val successRes = _listRes.value as? Resource.Success ?: return@withContext
-            // 多线程提交数据
-            val resources = successRes.data
-                .filter { it.isDone == null || it.isDone == false }
-                .map { item -> async { commentRepository.autoComment(item) } }
-                .map { it.await() }
-            // 更新列表
-            successRes.data.forEachIndexed { index, commentItem ->
-                commentItem.isDone = resources[index] is Resource.Success
+            val pending = successRes.data.filter { it.formValue == null && it.isDone != true }
+            if (pending.isEmpty()) {
+                _autoCommentResult.postValue(Resource.Failure("未找到待评价项目"))
+                return@withContext
+            }
+            val resources = pending.map { item ->
+                commentRepository.autoComment(item).also { item.isDone = it is Resource.Success }
             }
             var success = 0
             var failure = 0

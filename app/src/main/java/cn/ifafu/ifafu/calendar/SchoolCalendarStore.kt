@@ -31,19 +31,22 @@ class SchoolCalendarStore @Inject constructor(@ApplicationContext private val co
         .readTimeout(6, TimeUnit.SECONDS).callTimeout(8, TimeUnit.SECONDS).build()
     private val mutex = Mutex()
     private val file get() = File(context.filesDir, "school-calendar-data.json")
-    private var loaded: CalendarData? = null
+    @Volatile private var loaded: CalendarData? = null
     private var attemptedAt = 0L
     private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val changes = _changes.asSharedFlow()
 
-    suspend fun resolve(school: String, year: String, term: String, force: Boolean = false): AcademicCalendar? = withContext(Dispatchers.IO) {
+    suspend fun resolve(school: String, year: String, term: String, force: Boolean = false, offline: Boolean = false): AcademicCalendar? = withContext(Dispatchers.IO) {
         if (school != "FAFU") return@withContext null
+        if (offline) loaded?.let { data ->
+            return@withContext data.calendars.firstOrNull { it.school == school && it.year == year && it.term == term }
+        }
         mutex.withLock {
             if (loaded == null) loaded = runCatching {
                 decode(AtomicFile(file).openRead().bufferedReader().use { it.readText() })
             }.getOrElse { decode(context.assets.open("school-calendars.json").bufferedReader().use { it.readText() }) }
             val now = System.currentTimeMillis()
-            if (force || (now - file.lastModified() !in 0 until DAY && now - attemptedAt !in 0 until 60_000L)) {
+            if (!offline && (force || (now - file.lastModified() !in 0 until DAY && now - attemptedAt !in 0 until 60_000L))) {
                 attemptedAt = now
                 for (url in URLS) {
                     try {

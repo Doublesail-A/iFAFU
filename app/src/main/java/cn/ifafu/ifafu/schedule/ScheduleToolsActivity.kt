@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
+import cn.ifafu.ifafu.ui.widget.WidgetRefreshService
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
@@ -52,6 +53,10 @@ class ScheduleToolsActivity : BaseActivity() {
         setContentView(R.layout.schedule_tools_activity)
         setLightUiBar()
         findViewById<MaterialToolbar>(R.id.schedule_toolbar).setNavigationOnClickListener { finish() }
+        findViewById<MaterialSwitch>(R.id.widget_live).apply {
+            isChecked = WidgetRefreshService.enabled(context)
+            setOnCheckedChangeListener { _, checked -> WidgetRefreshService.enable(context, checked) }
+        }
         findViewById<MaterialSwitch>(R.id.course_reminder).apply {
             isChecked = ReminderScheduler.enabled(this@ScheduleToolsActivity, "course")
             setOnCheckedChangeListener { _, checked -> enable("course", checked) }
@@ -81,8 +86,8 @@ class ScheduleToolsActivity : BaseActivity() {
                 .onSuccess {
                     snapshot = it
                     findViewById<TextView>(R.id.calendar_summary).text =
-                        it.label + "\n" + it.courses.map { lesson -> lesson.subject }.distinct().size +
-                            " 门课程 · " + it.courses.size + " 次上课"
+                        it.label + "\n" + it.courses.count { event -> event.kind == "course" } +
+                            " 次上课 · " + it.courses.count { event -> event.kind == "agenda" } + " 项日程"
                     updateButtons()
                 }.onFailure { Timber.e(it); snackbar("课表读取失败，请先在课程表中刷新数据") }
         }

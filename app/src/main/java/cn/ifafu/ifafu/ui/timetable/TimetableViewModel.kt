@@ -35,6 +35,29 @@ class TimetableViewModel @Inject constructor(
     /**
      * 正在显示的学年学期
      */
+    private var requestedScope: String? = null
+    private var knownOptions: TermOptions? = null
+    private var userSelected = false
+
+    fun focusWidget(scope: String) {
+        requestedScope = scope
+        userSelected = false
+        knownOptions?.let(::showOptions)
+    }
+
+    private fun showOptions(options: TermOptions) {
+        knownOptions = options
+        val account = agendas.account()
+        val selected = if (userSelected) showingYearTerm.value ?: options.selected else {
+            val scope = requestedScope
+            options.options.firstOrNull { scope != null &&
+                cn.ifafu.ifafu.schedule.ScheduleEvents.key(account + "|" + it.year + "|" + it.term) == scope
+            } ?: options.selected
+        }
+        if (showingYearTerm.value != selected) showingYearTerm.value = selected
+        updateTimetablePreviews(TermOptions(selected, options.options))
+    }
+
     private val showingYearTerm = MutableLiveData<Term>()
 
     /**
@@ -95,8 +118,7 @@ class TimetableViewModel @Inject constructor(
                 .catch { e -> Timber.e(e, "初始化课表失败") }
                 .collect { options ->
                     Timber.d("Options: $options")
-                    showingYearTerm.value = options.selected
-                    updateTimetablePreviews(options)
+                    showOptions(options)
                 }
         }
     }
@@ -149,6 +171,7 @@ class TimetableViewModel @Inject constructor(
      * 切换学期
      */
     fun switchOption(year: String, term: String) {
+        userSelected = true
         showingYearTerm.value = Term(year, term)
     }
 

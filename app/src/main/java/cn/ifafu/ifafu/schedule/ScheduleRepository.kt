@@ -71,16 +71,24 @@ class ScheduleRepository @Inject constructor(
         mutex.withLock {
             val account = db.userDao.getUsingAccount().orEmpty()
             cn.ifafu.ifafu.ui.widget.ScheduleWidgetStore.clearIfAccountChanged(context, account)
-            val terms = db.newCourseDao.getAllCourses(account).map { it.year to it.term }.distinct()
-            val courseEvents = terms.associateWith { termEvents(it.first, it.second) }
+            if (account.isBlank()) {
+                ReminderScheduler.update(context, emptyList(), account)
+                return@withLock
+            }
+            val user = db.userDao.getUsingUser()?.takeIf { it.account == account } ?: return@withLock
+            val courses = db.newCourseDao.getAllCourses(account)
+            val colors = CourseColorPalette.forCourses(context, courses.map { it.name })
+            val setting = timetable.getTimetableSetting()
+            val courseEvents = courses.groupBy { it.year to it.term }.flatMap { (term, rows) ->
+                val (adjusted, opening) = timetable.cachedTerm(user, term.first, term.second, rows)
+                ScheduleEvents.courses(adjusted, opening, setting) { colors.seedFor(it) }
+            }
             val otherEvents = ScheduleEvents.exams(exams.getAllExamsFromLocal("全部", "全部")) +
                 db.agendaDao.all(account).map { AgendaEvents.event(it) }
-            val events = courseEvents.values.flatten() + otherEvents
-            val selected = db.newCourseDao.getOptions()?.selected
-            val widgetEvents = selected?.let { courseEvents[it.year to it.term] }.orEmpty() + otherEvents
+            val events = courseEvents + otherEvents
             ensureActive()
             if (db.userDao.getUsingAccount().orEmpty() != account) return@withLock
-            cn.ifafu.ifafu.ui.widget.ScheduleWidgetStore.save(context, widgetEvents, account)
+            cn.ifafu.ifafu.ui.widget.ScheduleWidgetStore.save(context, events, account)
             ReminderScheduler.update(context, events, account)
         }
     }

@@ -6,7 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import androidx.core.content.ContextCompat
 
-/** Process-local system clock observer; no service, wake lock or repository initialization. */
+/** Process-local system clock observer; no wake lock or repository initialization. */
 object WidgetClock {
     private var registered = false
     private val receiver = object : BroadcastReceiver() {

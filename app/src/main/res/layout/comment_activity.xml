@@ -6,12 +6,16 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <cn.ifafu.ifafu.ui.view.WoToolbar
+    <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/tb_comment"
         android:layout_width="match_parent"
         android:layout_height="56dp"
+        app:navigationIcon="@drawable/ic_m3_arrow_back"
         app:title="一键评教" />
 
+    <com.google.android.material.progressindicator.LinearProgressIndicator
+        android:id="@+id/progress" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:indeterminate="true"/>
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rv_comment"
         android:layout_width="match_parent"
@@ -21,9 +25,8 @@
         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
         tools:listitem="@layout/comment_item" />
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_one"
-        style="@style/Button.Blue"
         android:layout_width="match_parent"
         android:layout_height="48dp"
         android:layout_marginStart="48dp"

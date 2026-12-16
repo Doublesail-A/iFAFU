@@ -30,3 +30,41 @@ jobs:
           path: |
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
+
+  release:
+    needs: build
+    if: >-
+      github.repository == 'Doublesail-A/iFAFU' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/codex/material-you-redesign' &&
+      startsWith(github.event.head_commit.message, 'release: iFAFU ')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: iFAFU-MD3-apps
+          path: apk
+      - name: Publish tested APKs and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          version=$(awk -F'"' '/^[[:space:]]*versionName "/ {print $2; exit}' app/build.gradle)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "${COMMIT_MESSAGE%%$'\n'*}" == "release: iFAFU $version" ]]
+          notes="docs/RELEASE-$version.md"
+          test -s "$notes"
+          mkdir bundles
+          for kind in release debug; do
+            cp "apk/$kind/iFAFU-$version-$kind.apk" bundles/
+          done
+          (cd bundles && sha256sum *.apk > "SHA256SUMS-$version.txt")
+          gh release create "v$version" --target "$GITHUB_SHA" --draft \
+            --title "iFAFU $version" --notes-file "$notes" bundles/*
+          gh release edit "v$version" --draft=false --latest

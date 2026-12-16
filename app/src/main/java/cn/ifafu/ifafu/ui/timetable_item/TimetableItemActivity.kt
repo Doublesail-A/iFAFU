@@ -282,11 +282,13 @@ class TimetableItemActivity : BaseActivity(), View.OnClickListener {
             course.name = binding.etCourseName.text.toString()
             course.classroom = binding.etCourseAddress.text.toString()
             course.teacher = binding.etCourseTeacher.text.toString()
-            if (enterType == ADD) {
-                course.id = course.hashCode()
-                course.account = DataUtils.getSno()
+            if (enterType == ADD) course.account = agendas.account()
+            try {
+                repository.saveCourse(course, enterType == ADD)
+            } catch (e: IllegalArgumentException) {
+                snackbar(e.message ?: "无法保存课程")
+                return@launch
             }
-            repository.saveCourse(course)
             snackbar("保存成功")
             setResult(Activity.RESULT_OK)
             editMode(false)

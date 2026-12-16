@@ -56,6 +56,8 @@ public class TimetableView extends GridLayout {
     private String[] timeTexts;
     private String[] dateTexts;
     private int todayColumn = -1;
+    private final Paint highlight = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Set<String> activeItemKeys = new HashSet<>();
     private double topRow = 0, bottomRow = 12;
     private double minuteRow(int minute) {
         if (timeTexts == null || timeTexts.length == 0) return minute / 60.0;
@@ -70,7 +72,10 @@ public class TimetableView extends GridLayout {
             return i + (minute - starts[i]) / (double) Math.max(1, starts[i + 1] - starts[i]);
         return count - 1 + (minute - starts[count - 1]) / 45.0;
     }
-    private float headerHeight() { return (float) (dateLayoutHeightWeight / (dateLayoutHeightWeight + bottomRow - topRow) * getHeight()); }
+    private float headerHeight() {
+        float proportional = (float) (dateLayoutHeightWeight / (dateLayoutHeightWeight + bottomRow - topRow) * getHeight());
+        return Math.max(DensityUtils.dp2px(getContext(), 44F), proportional);
+    }
     private float rowY(double row) { return headerHeight() + (float) ((row - topRow) / (bottomRow - topRow) * (getHeight() - headerHeight())); }
     private void place(View view, int left, int top, int right, int bottom) {
         int width = Math.max(1, right - left), height = Math.max(1, bottom - top);
@@ -95,7 +100,24 @@ public class TimetableView extends GridLayout {
         float unit = getWidth() / (sideLayoutWidthWeight + 7f), side = unit * sideLayoutWidthWeight;
         place(cornerTextView, 0, 0, (int) side, (int) headerHeight());
         for (int i = 0; i < 7; i++) place(weekLayouts[i], (int)(side + i * unit), 0, (int)(side + (i + 1) * unit), (int)headerHeight());
-        for (int i = 0; i < noteLayouts.length; i++) place(noteLayouts[i], 0, (int)rowY(i), (int)side, (int)rowY(i + 1));
+        for (int i = 0; i < noteLayouts.length; i++) {
+            int y = (int) rowY(i), end = (int) rowY(i + 1);
+            RelativeLayout row = noteLayouts[i];
+            place(row, 0, y, (int)side, end);
+            TextView time = row.findViewById(R.id.id_time_textview);
+            TextView number = row.findViewById(R.id.id_node_textview);
+            if (time != null && time.getVisibility() == VISIBLE && number != null) {
+                int height = end - y;
+                if (height < dp10 * 4 && side >= dp10 * 6) {
+                    place(number, 0, 0, (int)(side * .35f), height);
+                    place(time, (int)(side * .35f), (height - time.getMeasuredHeight()) / 2, (int)side, height);
+                } else if (height < dp10 * 4) {
+                    int divider = Math.min(time.getMeasuredHeight(), height * 2 / 5);
+                    place(time, 0, 0, (int)side, divider);
+                    place(number, 0, divider, (int)side, height);
+                }
+            }
+        }
         for (cn.ifafu.ifafu.ui.timetable.TimetableLanes.Placement slot : cn.ifafu.ifafu.ui.timetable.TimetableLanes.arrange(blocks)) {
             TimetableItem item = items.get(slot.getId()); TextView view = itemViewMap.get(item);
             double start = item.startMinute >= 0 ? minuteRow(item.startMinute) : item.startNode - 1;
@@ -331,14 +353,19 @@ public class TimetableView extends GridLayout {
         itemView.setGravity(Gravity.CENTER);
         itemView.setTextAlignment(TEXT_ALIGNMENT_CENTER);
         itemView.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.min(11F, config.itemTextSize));
-        itemView.getPaint().setFakeBoldText(true);
-        itemView.setLineSpacing(0F, 0.92F);
+        itemView.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        itemView.setLineSpacing(0F, 0.98F);
         String text = item.name;
         if (item.address != null && !item.address.isEmpty()) {
             text += "\n" + item.address;
         }
         int courseColor = item.agenda ? item.customColor : config.colorPool.getColor(item.name);
-        itemView.setText(text);
+        android.text.SpannableString label = new android.text.SpannableString(text);
+        if (text.length() > item.name.length()) {
+            label.setSpan(new android.text.style.RelativeSizeSpan(0.92F), item.name.length() + 1,
+                    text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        itemView.setText(label);
         itemView.setMaxLines(item.agenda ? 6 : Math.max(2, Math.min(6, item.nodeCount * 2)));
         itemView.setEllipsize(TextUtils.TruncateAt.END);
         TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
@@ -350,7 +377,7 @@ public class TimetableView extends GridLayout {
         );
         itemView.setTag(item);
         applyCourseAppearance(item, itemView, courseColor);
-        itemView.setPadding(item.agenda ? dp1 : dp4, dp4, item.agenda ? dp1 : dp4, dp4);
+        itemView.setPadding(item.agenda ? dp1 : 2 * dp1, dp4, item.agenda ? dp1 : 2 * dp1, dp4);
         itemView.setContentDescription(text);
         if (clickListener != null) {
             itemView.setOnClickListener(v -> clickListener.onClick(v, item));
@@ -373,6 +400,12 @@ public class TimetableView extends GridLayout {
     }
 
     /** Material error-container treatment for a course starting in under 15 minutes. */
+    public void setActiveItemKeys(@Nullable Collection<String> keys) {
+        activeItemKeys.clear();
+        if (keys != null) activeItemKeys.addAll(keys);
+        invalidate();
+    }
+
     public void setUrgentItemKeys(@Nullable Collection<String> keys) {
         urgentItemKeys.clear();
         if (keys != null) urgentItemKeys.addAll(keys);
@@ -396,9 +429,8 @@ public class TimetableView extends GridLayout {
                 : config.colorPool instanceof cn.ifafu.ifafu.ui.timetable.MaterialCourseColorPool
                     ? ((cn.ifafu.ifafu.ui.timetable.MaterialCourseColorPool) config.colorPool).getForegroundColor(item.name)
                     : resolveColor(com.google.android.material.R.attr.colorOnSurface, contrastColor(background));
-        if (item.agenda && !urgent) foreground = com.google.android.material.color.utilities.Contrast.ratioOfTones(
-            com.google.android.material.color.utilities.ColorUtils.lstarFromArgb(background), 100) >= com.google.android.material.color.utilities.Contrast.ratioOfTones(
-            com.google.android.material.color.utilities.ColorUtils.lstarFromArgb(background), 0) ? Color.WHITE : Color.BLACK;
+        if (item.agenda && !urgent)
+            foreground = cn.ifafu.ifafu.ui.timetable.CourseColorPalette.foreground(background);
         view.setTextColor(foreground);
         view.setBackground(createCourseBackground(background, urgent));
     }
@@ -423,10 +455,17 @@ public class TimetableView extends GridLayout {
 
     @Override
     protected void dispatchDraw(Canvas canvas) {
+        if (todayColumn >= 0) {
+            float unit = getWidth() / (sideLayoutWidthWeight + 7f);
+            float left = unit * (sideLayoutWidthWeight + todayColumn);
+            int primary = resolveColor(com.google.android.material.R.attr.colorPrimary, 0xFF6750A4);
+            highlight.setColor(withAlpha(primary, 0x12));
+            canvas.drawRoundRect(left + dp1, 0, left + unit - dp1, getHeight(), dp10, dp10, highlight);
+        }
         if (config.showHorizontalLine || config.showVerticalLine) {
             Paint paint = new Paint();
             int outline = resolveColor(com.google.android.material.R.attr.colorOutline, 0xFF757577);
-            paint.setColor(withAlpha(outline, 0x24));
+            paint.setColor(withAlpha(outline, 0x1E));
             paint.setStrokeWidth(Math.max(dp1, 1));
             paint.setStyle(Paint.Style.STROKE);
 
@@ -446,7 +485,7 @@ public class TimetableView extends GridLayout {
             }
 
             if (config.showVerticalLine) {
-                paint.setColor(withAlpha(outline, 0x16));
+                paint.setColor(withAlpha(outline, 0x11));
                 float totalWidthWeight = sideLayoutWidthWeight + 7F;
                 float perItemWidth = 1F / totalWidthWeight * availableWidth;
                 //第一条垂直分割线的y轴位置
@@ -459,6 +498,17 @@ public class TimetableView extends GridLayout {
         }
 
         super.dispatchDraw(canvas);
+        if (!activeItemKeys.isEmpty()) {
+            for (Map.Entry<TimetableItem, TextView> entry : itemViewMap.entrySet()) {
+                if (!activeItemKeys.contains(itemKey(entry.getKey()))) continue;
+                TextView cell = entry.getValue();
+                float x = cell.getLeft() + cell.getWidth() / 2f;
+                float y = cell.getTop() + 2 * dp1;
+                float radius = Math.min(dp10, cell.getWidth() / 4f);
+                highlight.setColor(withAlpha(cell.getCurrentTextColor(), 0xB8));
+                canvas.drawRoundRect(x - radius, y, x + radius, y + 2 * dp1, dp1, dp1, highlight);
+            }
+        }
     }
 
     private void initNodeLayout() {
@@ -479,6 +529,8 @@ public class TimetableView extends GridLayout {
                 nodeTextView.setGravity(Gravity.CENTER);
                 nodeTextView.setTextColor(config.otherTextColor);
                 nodeTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12F);
+                nodeTextView.setIncludeFontPadding(false);
+                TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(nodeTextView, 6, 12, 1, TypedValue.COMPLEX_UNIT_SP);
                 nodeTextView.getPaint().setFakeBoldText(true);
                 nodeTextView.setText(String.valueOf(row + 1));
                 nodeTextView.setBackground(createHeaderBackground());
@@ -520,6 +572,7 @@ public class TimetableView extends GridLayout {
                 );
                 noteLayouts[i].addView(timeTextView, ilp);
             }
+            timeTextView.setVisibility(config.showTime ? VISIBLE : GONE);
             timeTextView.setText(timeTexts[i]);
         }
     }
@@ -575,7 +628,7 @@ public class TimetableView extends GridLayout {
     private GradientDrawable createCourseBackground(int color, boolean urgent) {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setColor(color);
-        drawable.setCornerRadius(DensityUtils.dp2px(getContext(), 15F));
+        drawable.setCornerRadius(DensityUtils.dp2px(getContext(), 11F));
         if (urgent) {
             drawable.setStroke(
                     DensityUtils.dp2px(getContext(), 2F),

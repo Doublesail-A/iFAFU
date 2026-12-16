@@ -12,6 +12,8 @@ interface AgendaDao {
     fun observe(account: String): Flow<List<AgendaItem>>
     @Query("SELECT * FROM agenda_item WHERE id=:id AND account=:account")
     suspend fun find(id: String, account: String): AgendaItem?
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(item: AgendaItem): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun save(item: AgendaItem)
     @Query("DELETE FROM agenda_item WHERE id=:id AND account=:account")

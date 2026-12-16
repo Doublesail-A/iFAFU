@@ -98,6 +98,9 @@ class TimetablePageAdapter(
         val now = Calendar.getInstance()
         val today = LocalDate.now()
         val nowMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+        view.setActiveItemKeys(items.filter {
+            date.plusDays((it.dayOfWeek - 1).toLong()) == today && nowMinutes in it.startMinute until it.endMinute
+        }.map(TimetableView::itemKey).toSet())
         view.setUrgentItemKeys(items.filter {
             date.plusDays((it.dayOfWeek - 1).toLong()) == today && it.startMinute - nowMinutes in 1..15
         }.map(TimetableView::itemKey).toSet())

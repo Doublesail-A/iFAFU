@@ -62,7 +62,7 @@ class UpcomingScheduleTest {
         assertFalse(UpcomingSchedule.urgent(course, start))
         assertEquals(start - 900000, UpcomingSchedule.nextTransition(listOf(course), time(9, 12)))
         assertEquals(course.end, UpcomingSchedule.nextTransition(listOf(course), start + 600000))
-        assertEquals(time(10) + 1000, UpcomingSchedule.nextTransition(listOf(course), course.end))
+        assertEquals(time(10), UpcomingSchedule.nextTransition(listOf(course), course.end))
     }
     @Test fun bothCountdownPhasesRefreshAtActualMinuteAndStructuralBoundaries() {
         val now = time(9, 12); val course = event("lesson", now + 61001)
@@ -70,6 +70,6 @@ class UpcomingScheduleTest {
         assertEquals(2L, UpcomingSchedule.minutesUntil(course, now))
         assertEquals(course.start, UpcomingSchedule.nextRefresh(listOf(course), course.start - 1))
         assertEquals(course.start + 60000, UpcomingSchedule.nextRefresh(listOf(course), course.start + 1))
-        assertEquals(time(10) + 1000, UpcomingSchedule.nextRefresh(emptyList(), now))
+        assertEquals(time(10), UpcomingSchedule.nextRefresh(emptyList(), now))
     }
 }

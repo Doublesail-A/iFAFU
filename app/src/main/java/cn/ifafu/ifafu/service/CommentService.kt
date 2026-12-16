@@ -42,17 +42,17 @@ class CommentService @Inject constructor(
 
     suspend fun getCommentList(user: User): IFResponse<List<CommentItem>> {
         val mapper = CommentListMapperProvider.get(user.school)
-        val baseUrl = ZfUrlProvider.getUrl(ZFApiEnum.BASE, user)
-        val commentListUrl = ZfUrlProvider.getUrl(ZFApiEnum.COMMENT, user)
-        val refererUrl = ZfUrlProvider.getUrl(ZFApiEnum.MAIN, user)
         return zfHttpClient.ensureLogin(user) {
+            val baseUrl = ZfUrlProvider.getUrl(ZFApiEnum.BASE, user)
+            val commentListUrl = ZfUrlProvider.getUrl(ZFApiEnum.COMMENT, user)
+            val refererUrl = ZfUrlProvider.getUrl(ZFApiEnum.MAIN, user)
             val response = zfHttpClient.get(commentListUrl, refererUrl)
-            zfHttpClient.parseHtml(response, checkLogin = true) { html ->
+            zfHttpClient.responseToHtml(response, checkLogin = true, checkAlert = false) { html ->
                 mapper.map(html).apply {
                     // 将Url补充为完整地址
                     peekData {
                         it.map { item ->
-                            item.commentFullUrl = baseUrl + item.commentFullUrl
+                            item.commentFullUrl = if (item.formValue != null) commentListUrl else baseUrl + item.commentFullUrl
                         }
                     }
                 }

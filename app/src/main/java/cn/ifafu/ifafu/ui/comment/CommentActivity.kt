@@ -7,11 +7,8 @@ import cn.ifafu.ifafu.R
 import cn.ifafu.ifafu.ui.common.BaseActivity
 import cn.ifafu.ifafu.bean.vo.Resource
 import cn.ifafu.ifafu.databinding.CommentActivityBinding
-import cn.ifafu.ifafu.ui.view.LoadingDialog
 import cn.ifafu.ifafu.ui.web.WebActivity
-import com.afollestad.materialdialogs.MaterialDialog
 import com.blankj.utilcode.util.SPUtils
-import com.gyf.immersionbar.ImmersionBar
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -19,7 +16,6 @@ class CommentActivity : BaseActivity() {
 
     private val mViewModel by viewModels<CommentViewModel>()
 
-    private val loadingDialog: LoadingDialog by lazy { LoadingDialog(this) }
     private val mAdapter = CommentAdapter { item ->
         mViewModel.click(item)
     }
@@ -34,15 +30,11 @@ class CommentActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         binding = CommentActivityBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        //沉浸状态栏
-        ImmersionBar.with(this)
-            .titleBarMarginTop(R.id.tb_comment)
-            .statusBarColor("#FFFFFF")
-            .statusBarDarkFont(true)
-            .init()
+        setLightUiBar()
+        binding.tbComment.setNavigationOnClickListener { finish() }
+        binding.btnOne.isEnabled = false
         //检查是否同意过条款
-        if (!SPUtils.getInstance().contains("comment_agree")) {
-            SPUtils.getInstance().put("comment_agree", true)
+        if (!SPUtils.getInstance().getBoolean("comment_agree", false)) {
             showCommentClause()
         }
 
@@ -63,14 +55,22 @@ class CommentActivity : BaseActivity() {
         mViewModel.listRes.observe(this) { res ->
             when (res) {
                 is Resource.Loading -> {
-                    loadingDialog.show(res.message)
+                    binding.progress.visibility = android.view.View.VISIBLE
                 }
                 is Resource.Success -> {
-                    loadingDialog.cancel()
-                    mAdapter.setList(res.data)
+                    binding.progress.visibility = android.view.View.INVISIBLE
+                    val page = res.data.firstOrNull()?.takeIf { it.formValue != null }
+                    if (page != null) {
+                        binding.btnOne.isEnabled = false
+                        openForm = page.commentFullUrl
+                        launchFormIfReady()
+                    } else {
+                        binding.btnOne.isEnabled = res.data.isNotEmpty()
+                        mAdapter.setList(res.data)
+                    }
                 }
                 is Resource.Failure -> {
-                    loadingDialog.cancel()
+                    binding.progress.visibility = android.view.View.INVISIBLE
                     res.message.let {
                         showToast(it)
                         finish()
@@ -81,31 +81,15 @@ class CommentActivity : BaseActivity() {
         mViewModel.autoCommentResult.observe(this, { res ->
             when (res) {
                 is Resource.Loading -> {
-                    loadingDialog.show(res.message)
+                    binding.progress.visibility = android.view.View.VISIBLE
                 }
                 is Resource.Success -> {
-                    loadingDialog.cancel()
+                    binding.progress.visibility = android.view.View.INVISIBLE
                     mViewModel.refresh()
                     showToast("一键评教完成")
                 }
                 is Resource.Failure -> {
-                    loadingDialog.cancel()
-                    showToast(res.message)
-                }
-            }
-        })
-        mViewModel.autoCommentResult.observe(this, { res ->
-            when (res) {
-                is Resource.Loading -> {
-                    loadingDialog.show(res.message)
-                }
-                is Resource.Success -> {
-                    loadingDialog.cancel()
-                    mViewModel.refresh()
-                    showToast("一键评教完成")
-                }
-                is Resource.Failure -> {
-                    loadingDialog.cancel()
+                    binding.progress.visibility = android.view.View.INVISIBLE
                     showToast(res.message)
                 }
             }
@@ -113,15 +97,15 @@ class CommentActivity : BaseActivity() {
         mViewModel.commitResult.observe(this, { res ->
             when (res) {
                 is Resource.Loading -> {
-                    loadingDialog.show(res.message)
+                    binding.progress.visibility = android.view.View.VISIBLE
                 }
                 is Resource.Success -> {
-                    loadingDialog.cancel()
+                    binding.progress.visibility = android.view.View.INVISIBLE
                     showToast("评价完成！")
                     finish()
                 }
                 is Resource.Failure -> {
-                    loadingDialog.cancel()
+                    binding.progress.visibility = android.view.View.INVISIBLE
                     showToast(res.message)
                 }
             }
@@ -135,14 +119,22 @@ class CommentActivity : BaseActivity() {
         })
     }
 
+    private var openForm: String? = null
+    private fun launchFormIfReady() {
+        val url = openForm ?: return
+        if (!SPUtils.getInstance().getBoolean("comment_agree", false) || isFinishing) return
+        startActivity(Intent(this, EvaluationActivity::class.java).putExtra("page", url))
+        finish()
+    }
+
     private fun showCommentClause() {
-        MaterialDialog(this).show {
-            message(R.string.comment_1)
-            positiveButton(text = "同意")
-            negativeButton(text = "拒绝") {
-                this@CommentActivity.finish()
-            }
-        }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("评教须知").setMessage(R.string.comment_1)
+            .setCancelable(false)
+            .setPositiveButton("同意") { _, _ ->
+                SPUtils.getInstance().put("comment_agree", true)
+                launchFormIfReady()
+            }.setNegativeButton("取消") { _, _ -> finish() }.show()
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

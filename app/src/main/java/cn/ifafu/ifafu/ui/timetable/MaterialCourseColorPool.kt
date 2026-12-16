@@ -39,8 +39,8 @@ object CourseColorPalette {
     )
     // Only Google MCU generates the dark and overflow tones.
     private val palettes = references.map { TonalPalette.fromInt(it) }
-    private val lightTones = intArrayOf(0, 84, 68, 90, 60)
-    private val darkTones = intArrayOf(40, 45, 35, 50, 30)
+    private val lightTones = intArrayOf(0, 85, 70, 90, 64)
+    private val darkTones = intArrayOf(40, 44, 35, 30, 25)
 
     @JvmStatic
     fun identity(name: String): String = name.trim().replace(annotation, "")
@@ -86,10 +86,12 @@ object CourseColorPalette {
         else palettes[family].tone(if (dark) darkTones[round] else lightTones[round])
     }
 
-    internal fun foreground(background: Int): Int {
+    @JvmStatic
+    fun foreground(background: Int): Int {
         val tone = ColorUtils.lstarFromArgb(background)
-        // MCU's WCAG contrast calculation chooses legible ink without tinting
-        // or blending the course background into a pale theme container.
+        val darkInk = tone >= 50
+        val ink = TonalPalette.fromInt(background).tone(if (darkInk) 12 else 96)
+        if (Contrast.ratioOfTones(tone, ColorUtils.lstarFromArgb(ink)) >= 4.5) return ink
         return if (Contrast.ratioOfTones(tone, 100.0) >= Contrast.ratioOfTones(tone, 0.0))
             0xffffffff.toInt() else 0xff000000.toInt()
     }

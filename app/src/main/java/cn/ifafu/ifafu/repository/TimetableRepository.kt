@@ -70,7 +70,7 @@ class TimetableRepository @Inject constructor(
         try {
             val termOptions = getTermOptionsFromNetworkInner()
             courseDao.saveDefaultOptions(termOptions.selected)
-            emit(termOptions)
+            emit(courseDao.getOptions() ?: termOptions)
         } catch (e: Exception) {
             Timber.e("获取网络课表出错, err: ${e.message}")
         }
@@ -99,12 +99,19 @@ class TimetableRepository @Inject constructor(
         if (resp.code != IFResponse.SUCCESS) throw Failure(resp.message)
         val remote = resp.data ?: throw Failure("教务系统没有返回有效课表")
         if (getUsingUser()?.account != user.account) throw CancellationException("Account changed")
-        val manual = courseDao.getAllCourses(user.account, year, term).filter { it.local }
-        database.withTransaction {
-            courseDao.delete(user.account, year, term)
-            courseDao.saveCourses(*(remote + manual).toTypedArray())
+        return database.withTransaction {
+            courseDao.deleteDownloaded(user.account, year, term)
+            remote.forEach { courseDao.insertNew(it.copy(account = user.account, year = year, term = term, local = false)) }
+            courseDao.getAllCourses(user.account, year, term)
         }
-        return remote + manual
+    }
+
+    /** Widget/alarms must be able to rebuild immediately without waiting for HTTP. */
+    suspend fun cachedTerm(user: User, year: String, term: String, courses: List<NewCourse>): Pair<List<NewCourse>, Date?> {
+        val calendar = calendars.resolve(user.school, year, term, offline = true)
+            ?: AcademicCalendar(user.school, year, term, openingDayDao.find(year, term), holidayDao.findAll())
+        return CalendarCourses.apply(courses, calendar) to
+            OpeningDayVO(year = year, term = term, openingDay = calendar.firstWeek, isCurrentTerm = true).getOpeningDay()
     }
 
     fun getCoursesFlow(
@@ -172,8 +179,15 @@ class TimetableRepository @Inject constructor(
         }
     }
 
-    suspend fun saveCourse(course: NewCourse) {
-        withContext(Dispatchers.IO) {
+    suspend fun saveCourse(course: NewCourse, isNew: Boolean) = database.withTransaction {
+        require(course.account.isNotBlank() && course.account == getUsingAccount()) { "当前账号已变更" }
+        if (isNew) {
+            course.id = Objects.hash(course.account, course.year, course.term, course)
+            courseDao.insertNew(course)
+        } else {
+            val stored = courseDao.getCourseById(course.id)
+            require(stored?.account == course.account && stored.year == course.year && stored.term == course.term &&
+                stored.local == course.local) { "课程已变更，请重新打开" }
             courseDao.saveCourse(course)
         }
     }

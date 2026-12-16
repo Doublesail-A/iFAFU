@@ -16,6 +16,7 @@ import androidx.navigation.ui.AppBarConfiguration
 import androidx.navigation.ui.navigateUp
 import androidx.navigation.ui.setupWithNavController
 import cn.ifafu.ifafu.R
+import cn.ifafu.ifafu.ui.widget.ScheduleWidget
 import cn.ifafu.ifafu.bean.vo.MenuVO
 import cn.ifafu.ifafu.constant.Constants
 import cn.ifafu.ifafu.databinding.MainActivityBinding
@@ -111,6 +112,30 @@ class MainActivity : BaseActivity() {
 
         bindUserState()
         bindAccountDialogs()
+        if (savedInstanceState == null) openWidget(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openWidget(intent)
+    }
+
+    private fun openWidget(source: Intent) {
+        if (!source.hasExtra(ScheduleWidget.EXTRA_TARGET)) return
+        val target = source.getIntExtra(ScheduleWidget.EXTRA_TARGET, -1)
+        source.removeExtra(ScheduleWidget.EXTRA_TARGET)
+        binding.drawerMain.closeDrawers()
+        if (!navController.popBackStack(R.id.fragment_home, false) &&
+            navController.currentDestination?.id != R.id.fragment_home) {
+            binding.bottomNavigation.selectedItemId = R.id.fragment_home
+        }
+        val screen = when (target) {
+            Constants.SYLLABUS_WIDGET, Constants.ACTIVITY_SYLLABUS -> cn.ifafu.ifafu.ui.timetable.TimetableActivity::class.java
+            Constants.ACTIVITY_EXAM -> cn.ifafu.ifafu.ui.examlist.ExamListActivity::class.java
+            else -> return
+        }
+        startActivity(Intent(this, screen).putExtra(ScheduleWidget.EXTRA_EVENT, source.getStringExtra(ScheduleWidget.EXTRA_EVENT)))
     }
 
     override fun onSupportNavigateUp(): Boolean {

@@ -61,6 +61,43 @@ class AgendaIntegrationTest {
         } finally { db.close(); context.deleteDatabase(name) }
     }
 
+    @Test fun manualBackupSurvivesTermRefreshAndRepeatedRestore() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, JiaowuDatabase::class.java).build()
+        val account = "backup-fixture"
+        val prefs = SPUtils.getInstance(Constants.SP_USER_INFO)
+        val previous = prefs.getString("account", "")
+        try {
+            prefs.put("account", account, true)
+            val a = AgendaItem(account = account, title = "约定", date = "2026-12-20", startMinute = 60, endMinute = 90)
+            val c = NewCourse(77, "同名课程", "老师", "A", sortedSetOf(2,4), 1, 2, 1, "2026-2027", "1", account, true)
+            db.newCourseDao.saveCourse(c)
+            db.agendaDao.save(a)
+            val repo = ManualBackupRepository(db)
+            val before = repo.snapshot()
+            assertEquals(2, before.size)
+            db.newCourseDao.deleteDownloaded(account, c.year, c.term)
+            db.newCourseDao.insertNew(c.copy(local = false, name = "下载课程"))
+            assertEquals("同名课程", db.newCourseDao.getCourseById(77)?.name)
+            assertEquals(2, db.newCourseDao.getAllCourses(account).size)
+            assertEquals(2, repo.snapshot().size)
+            assertEquals(0, repo.merge(before))
+            assertEquals(1, repo.merge(before.copy(courses = listOf(c.copy(term = "2")))))
+            db.agendaDao.save(a.copy(title = "已修改"))
+            assertEquals(0, repo.merge(before))
+            assertEquals("已修改", db.agendaDao.find(a.id, account)?.title)
+            val json = BackupJson.encode(before)
+            prefs.put("account", "backup-second", true)
+            assertTrue(runCatching { repo.merge(before) }.isFailure)
+            val copy = BackupJson.decode(json, "backup-second")
+            assertEquals(2, repo.merge(copy))
+            assertEquals(0, repo.merge(copy))
+            assertEquals("已修改", db.agendaDao.find(a.id, account)?.title)
+        } finally {
+            prefs.put("account", previous, true)
+            db.close()
+        }
+    }
+
     @Test fun nativeTimetableKeepsOverlappingAgendaBesideTheCourse() {
         instrumentation.runOnMainSync {
             val view = TimetableView(ContextThemeWrapper(context, R.style.AppTheme))

@@ -133,11 +133,14 @@ class WidgetIntegrationTest {
                     }
                 }
                 instrumentation.runOnMainSync {
-                    val tomorrow = course.copy(start = now + 86400000)
+                    val tomorrow = course.copy(start = now + 86400000 + 8 * 3600000, end = now + 86400000 + 9 * 3600000)
                     val view = ScheduleWidget.render(themed, R.layout.widget_schedule_compact, listOf(tomorrow), colors, now)
                         .apply(themed, FrameLayout(themed))
-                    assertEquals(View.VISIBLE, view.findViewById<View>(R.id.widget_empty).visibility)
-                    assertEquals(View.GONE, view.findViewById<View>(R.id.widget_content).visibility)
+                    assertEquals("明天8:00上课", view.findViewById<android.widget.TextView>(R.id.widget_countdown).text.toString())
+                    val empty = ScheduleWidget.render(themed, R.layout.widget_schedule_compact, emptyList(), colors, now)
+                        .apply(themed, FrameLayout(themed))
+                    assertEquals(View.VISIBLE, empty.findViewById<View>(R.id.widget_empty).visibility)
+                    assertEquals(View.GONE, empty.findViewById<View>(R.id.widget_content).visibility)
                 }
             }
         } finally { ThemePreferences.setTheme(context, original) }

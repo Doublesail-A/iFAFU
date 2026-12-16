@@ -47,7 +47,35 @@ class TimetableActivity : BaseActivity(), View.OnClickListener {
     private val mViewModel: TimetableViewModel by viewModels()
 
     private var mCurrentWeek = 1
-    private var restoredWeek: Int? = null
+    private var requestedDate: java.time.LocalDate? = null
+
+    private fun widgetDate(source: Intent): java.time.LocalDate? {
+        val key = cn.ifafu.ifafu.ui.widget.ScheduleWidget.EXTRA_EVENT
+        if (!source.hasExtra(key)) return null
+        val now = System.currentTimeMillis()
+        val uid = source.getStringExtra(key)
+        val event = cn.ifafu.ifafu.ui.widget.ScheduleWidgetStore.load(this)
+            .firstOrNull { it.uid == uid && it.end > now }
+        mViewModel.focusWidget(event?.scope.orEmpty())
+        return java.time.Instant.ofEpochMilli(event?.start ?: now).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        requestedDate = widgetDate(intent) ?: java.time.LocalDate.now()
+        if (mViewModel.openingDay.value != null) showRequestedDate()
+    }
+
+    private fun showRequestedDate() {
+        val date = requestedDate ?: return
+        mTimetablePageAdapter.includeDate(date)
+        syncWeekRange()
+        val position = mTimetablePageAdapter.positionForDate(date)
+        contentBinding.viewPager.setCurrentItem(position, false)
+        showWeekString(mTimetablePageAdapter.weekAt(position))
+        requestedDate = null
+    }
     private var themeRefreshPending = false
     private val mTimetablePageAdapter: TimetablePageAdapter by lazy {
         TimetablePageAdapter(
@@ -83,7 +111,8 @@ class TimetableActivity : BaseActivity(), View.OnClickListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        restoredWeek = savedInstanceState?.getInt("visible_week")
+        requestedDate = savedInstanceState?.getString("visible_date")?.let { java.time.LocalDate.parse(it) }
+            ?: widgetDate(intent)
         binding = TimetableActivityBinding.inflate(layoutInflater)
         contentBinding = binding.content
         drawerBinding = binding.drawer
@@ -101,11 +130,12 @@ class TimetableActivity : BaseActivity(), View.OnClickListener {
         contentBinding.root.removeCallbacks(minuteRefresh)
         mTimetablePageAdapter.refreshUrgency()
         mViewModel.refreshAgenda()
-        contentBinding.root.postDelayed(minuteRefresh, 60_000L)
+        contentBinding.root.postDelayed(minuteRefresh, 60_000L - System.currentTimeMillis() % 60_000L)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putInt("visible_week", contentBinding.viewPager.currentItem)
+        val week = mTimetablePageAdapter.weekAt(contentBinding.viewPager.currentItem)
+        outState.putString("visible_date", (requestedDate ?: mTimetablePageAdapter.dateForWeek(week)).toString())
         super.onSaveInstanceState(outState)
     }
 
@@ -168,10 +198,11 @@ class TimetableActivity : BaseActivity(), View.OnClickListener {
             syncWeekRange()
             mCurrentWeek = openingDay.getCurrentWeek()
             val week = if (mCurrentWeek <= 0) 1 else mCurrentWeek
-            val position = restoredWeek ?: mTimetablePageAdapter.positionForWeek(week)
-            restoredWeek = null
-            contentBinding.viewPager.setCurrentItem(position, false)
-            showWeekString(mTimetablePageAdapter.weekAt(position))
+            if (requestedDate != null) showRequestedDate() else {
+                val position = mTimetablePageAdapter.positionForWeek(week)
+                contentBinding.viewPager.setCurrentItem(position, false)
+                showWeekString(mTimetablePageAdapter.weekAt(position))
+            }
             mViewModel.refreshCourseThemeSeed()
         })
         mViewModel.timetablePreviews.observe(this, { res ->
@@ -230,6 +261,7 @@ class TimetableActivity : BaseActivity(), View.OnClickListener {
 
         drawerBinding.timetablePreviewRv.adapter = mPreviewAdapter
 
+        contentBinding.viewPager.isSaveEnabled = false
         contentBinding.viewPager.adapter = mTimetablePageAdapter
         contentBinding.viewPager.registerOnPageChangeCallback(object : OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
@@ -328,16 +360,7 @@ class TimetableActivity : BaseActivity(), View.OnClickListener {
         return super.onKeyDown(keyCode, event)
     }
 
-    private fun onFinishActivity() {
-        when (intent.getIntExtra("from", -1)) {
-            Constants.SYLLABUS_WIDGET, Constants.ACTIVITY_SPLASH -> {
-                val intent = Intent(this, MainActivity::class.java)
-                intent.flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-                startActivity(intent)
-            }
-        }
-        finish()
-    }
+    private fun onFinishActivity() = finish()
 
     private fun pickBackground() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {

@@ -5,9 +5,9 @@
 采用 Material 3 界面，支持课程查询、个人日程、桌面小组件和本地提醒。
 
 <p align="center">
-  <a href="https://github.com/Doublesail-A/iFAFU/releases/latest"><strong>下载最新版 · 1.1.0</strong></a>
+  <a href="https://github.com/Doublesail-A/iFAFU/releases/latest"><strong>下载最新版 · 1.2.0</strong></a>
   &nbsp;·&nbsp;
-  <a href="docs/RELEASE-1.1.0.md">查看更新</a>
+  <a href="docs/RELEASE-1.2.0.md">查看更新</a>
   &nbsp;·&nbsp;
   <a href="docs/PROGRESS.md">了解课表与校历</a>
 </p>
@@ -36,7 +36,8 @@
 
 - 查看课程表、成绩、选修和考试安排，主页突出显示今天接下来的事项。
 - 添加带日期、时间、地点、备注和颜色的个人日程，可与课程同时显示。
-- 添加 1×4、2×4、2×2 桌面小组件，显示当天课程、考试和倒计时。
+- 桌面小组件支持 1×4、2×4、2×2 三种尺寸。当天结束后自动显示下一个有安排的日期。
+- 从侧栏「日程与课程备份」导出个人日程和手动课程，支持本机文件与 WebDAV 恢复。
 - 设置课程与日程提醒、考试提醒，并将课表导入手机日历。
 - 支持浅色、深色和系统动态配色，课表颜色便于区分不同课程。
 - 按学期读取学校校历，处理放假和调课安排。校历数据与处理说明见[课表编排文档](docs/PROGRESS.md)。
@@ -44,6 +45,8 @@
 ## 安装
 
 从 [GitHub Releases](https://github.com/Doublesail-A/iFAFU/releases/latest) 下载 APK 安装。选择 `debug` 包可与原版 iFAFU 并存。首次使用提醒功能时，请按系统提示开启通知和闹钟权限。
+
+更新时请直接覆盖安装相同类型的 APK，保留本机数据。桌面小组件默认启用常驻刷新，可在「提醒与日历导入」中关闭。
 
 手机日历导入会在设备上创建本地日历，是否同步到云端由日历应用设置决定。
 

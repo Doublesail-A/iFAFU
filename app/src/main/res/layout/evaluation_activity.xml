@@ -1,0 +1,21 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="?attr/colorSurface" android:orientation="vertical">
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar" android:layout_width="match_parent" android:layout_height="64dp"
+        app:navigationIcon="@drawable/ic_m3_arrow_back" app:title="一键评教" />
+    <com.google.android.material.progressindicator.LinearProgressIndicator
+        android:id="@+id/progress" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:indeterminate="true" />
+    <WebView android:id="@+id/page" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" />
+    <TextView android:id="@+id/status" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginHorizontal="20dp"
+        android:layout_marginTop="12dp" android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+        android:textColor="?attr/colorOnSurfaceVariant" android:text="正在打开教务系统…" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/action"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp" android:layout_marginVertical="12dp"
+        android:enabled="false" android:text="用本页评分一键评教" />
+</LinearLayout>
