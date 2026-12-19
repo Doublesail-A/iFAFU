@@ -15,7 +15,9 @@ import com.google.android.material.color.utilities.SchemeTonalSpot
 object ThemeManager {
 
     fun apply(activity: Activity) {
-        when (ThemePreferences.getTheme(activity)) {
+        val mode = ThemePreferences.getTheme(activity)
+        ThemePreferences.preset(mode)?.let { activity.setTheme(it.style); return }
+        when (mode) {
             GlobalSetting.THEME_COURSE -> applySeedTheme(activity, ThemePreferences.getCourseSeed(activity))
             GlobalSetting.THEME_WALLPAPER -> applySeedTheme(activity, ThemePreferences.getWallpaperSeed(activity))
             else -> Unit // AppTheme + DynamicColors handles the system option.

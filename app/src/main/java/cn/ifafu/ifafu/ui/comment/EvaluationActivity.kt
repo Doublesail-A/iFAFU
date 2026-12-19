@@ -1,7 +1,8 @@
 package cn.ifafu.ifafu.ui.comment
 
 import android.os.Bundle
-import android.webkit.WebView
+import cn.ifafu.ifafu.di.Jiaowu
+import okhttp3.OkHttpClient
 import androidx.activity.addCallback
 import androidx.activity.viewModels
 import androidx.core.view.isVisible
@@ -40,13 +41,13 @@ class EvaluationDrafts : ViewModel() {
 
 @AndroidEntryPoint
 class EvaluationActivity : BaseActivity() {
+    @Inject @Jiaowu lateinit var client: OkHttpClient
     @Inject lateinit var users: UserRepository
     @Inject lateinit var repository: CommentRepository
     private lateinit var binding: EvaluationActivityBinding
     private lateinit var panel: EvaluationPanel
     private val drafts by viewModels<EvaluationDrafts>()
     private lateinit var draft: EvaluationDraft
-    private var transport: EvaluationTransport? = null
     private lateinit var session: EvaluationSession
     private var task: Job? = null
     private var writing = false
@@ -75,16 +76,14 @@ class EvaluationActivity : BaseActivity() {
 
     private fun open() {
         runOperation("正在读取课程…") {
-            val response = repository.getCommentList()
+            val response = repository.openEvaluation()
             if (response !is Resource.Success) {
                 error((response as? Resource.Failure)?.message ?: "暂时无法读取评教表。")
             }
             val user = users.getUser() ?: error("请先登录。")
-            // Never attach the school's document to the view hierarchy.
-            val channel = EvaluationTransport(WebView(this@EvaluationActivity), user, repository) {
+            val channel = EvaluationTransport(client, user, repository) {
                 binding.status.text = "正在等待教务系统开放保存…"
             }
-            transport = channel
             session = EvaluationSession(channel)
             val first = channel.open(response.data)
             val target = drafts.courseId?.takeIf { id -> first.courses.any { it.id == id } }
@@ -123,7 +122,8 @@ class EvaluationActivity : BaseActivity() {
         val lines = form.criteria.mapIndexed { i, row ->
             val index = row.choices.indexOfFirst { it.value == ratings[i] }
             val grade = if (index >= 0) ('A' + index) + " · " + row.choices[index].label else "未评"
-            (i + 1).toString() + ". " + row.title + "\n" + grade
+            val source = if (generated != null) "    参考「" + form.simplified.basis(i) + "」" else ""
+            (i + 1).toString() + ". " + row.title + "\n" + grade + source
         }
         MaterialAlertDialogBuilder(this)
             .setTitle(if (generated != null) "本门评分预览" else "教务系统已保存的评分")
@@ -140,8 +140,8 @@ class EvaluationActivity : BaseActivity() {
     private fun save() {
         val form = draft.form
         val ratings = draft.grades(panel.mode) ?: return
-        if (form.criteria.indices.all { form.criteria[it].choices.first().value == ratings[it] }) {
-            showToast("教务系统不接受全 A，请核对评分")
+        form.ratingError(ratings)?.let {
+            showToast(it)
             return
         }
         if (panel.mode == EvaluationMode.SIMPLE && draft.manualEdited && draft.manual != ratings) {
@@ -177,12 +177,14 @@ class EvaluationActivity : BaseActivity() {
 
     private fun confirmAuto() {
         val form = draft.form
-        MaterialAlertDialogBuilder(this).setTitle("一键评教并提交？")
-            .setMessage("将替换全部 " + form.courses.size + " 门课的评分，每门随机一项 B，其余 A。保留已保存的文字意见，未保存的草稿将舍弃。提交后无法修改。")
+        val choices = arrayOf("保留已保存的评分", "重新评价所有课程")
+        var replaceSaved = false
+        MaterialAlertDialogBuilder(this).setTitle("评教并提交 " + form.courses.size + " 门课？")
+            .setSingleChoiceItems(choices, 0) { _, which -> replaceSaved = which == 1 }
             .setNegativeButton("取消", null).setPositiveButton("开始并提交") { _, _ ->
                 runOperation("正在准备评教…", write = true, auto = true) {
                     drafts.courses.clear()
-                    session.automatic(form) { count, course ->
+                    session.automatic(form, replaceSaved) { count, course ->
                         finalizing = course == null
                         binding.stateAction.isVisible = !finalizing
                         binding.status.text = if (course == null) "已核对全部课程，正在提交…" else
@@ -218,7 +220,6 @@ class EvaluationActivity : BaseActivity() {
     private fun complete() {
         drafts.courses.clear()
         state("全部课程已提交", "完成") { finish() }
-        disconnect()
     }
 
     private fun runOperation(message: String, write: Boolean = false, auto: Boolean = false, block: suspend () -> Unit) {
@@ -254,7 +255,6 @@ class EvaluationActivity : BaseActivity() {
     }
 
     private fun failure(reason: String) {
-        disconnect()
         val message = if (finalizing) "未能确认提交结果，请先重新读取。\n" + reason else reason
         state(message, "重新读取") { open() }
     }
@@ -262,11 +262,6 @@ class EvaluationActivity : BaseActivity() {
     private fun interrupt() {
         task?.cancel()
         failure("已停止。已发出的请求可能已保存，请重新读取。")
-    }
-
-    private fun disconnect() {
-        transport?.close()
-        transport = null
     }
 
     private fun leave() {
@@ -288,7 +283,6 @@ class EvaluationActivity : BaseActivity() {
 
     override fun onDestroy() {
         task?.cancel()
-        disconnect()
         super.onDestroy()
     }
 }

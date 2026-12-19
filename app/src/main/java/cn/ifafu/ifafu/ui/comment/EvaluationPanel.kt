@@ -20,7 +20,7 @@ import com.google.android.material.textview.MaterialTextView
 import kotlin.math.roundToInt
 
 class EvaluationDraft(val form: EvaluationForm) {
-    val simple = MutableList(EvaluationScoring.prompts.size) { -1 }
+    val simple = MutableList(form.simplified.prompts.size) { -1 }
     val manual = form.ratings.toMutableList()
     var note = form.note
     var savedSimple: List<Int>? = null
@@ -39,7 +39,7 @@ class EvaluationDraft(val form: EvaluationForm) {
         (simple.any { it >= 0 } && simple != savedSimple)
 
     fun grades(mode: EvaluationMode): List<String>? = when (mode) {
-        EvaluationMode.SIMPLE -> if (form.canGenerate && -1 !in simple) EvaluationScoring.simple(form, simple) else null
+        EvaluationMode.SIMPLE -> if (form.canSimplify && -1 !in simple) EvaluationScoring.simple(form, simple) else null
         EvaluationMode.MANUAL -> manual.takeIf { !it.contains("") }?.toList()
         EvaluationMode.AUTO -> null
     }
@@ -111,7 +111,7 @@ class EvaluationPanel(private val b: EvaluationActivityBinding) {
         }.joinToString("    ")
         when {
             auto -> autoSummary()
-            simple && !form.canGenerate -> message("本门课的评分选项有变化，请切换到手动评教逐项填写。")
+            simple && !form.canSimplify -> message("本门课的评分选项有变化，请切换到手动评教逐项填写。")
             simple -> simpleQuestions()
             else -> manualQuestions(uniform)
         }
@@ -138,13 +138,13 @@ class EvaluationPanel(private val b: EvaluationActivityBinding) {
             form.complete && !draft.edited -> "已保存"
             else -> "已答 " + done + " / " + total
         }
-        preview.isVisible = simple && form.canGenerate
+        preview.isVisible = simple && form.canSimplify
         preview.isEnabled = done == total || form.complete
-        action.isEnabled = if (auto) form.canGenerate else draft.grades(mode) != null
+        action.isEnabled = if (auto) form.canGenerate || form.complete else draft.grades(mode) != null
     }
 
     private fun simpleQuestions() {
-        EvaluationScoring.prompts.forEachIndexed { index, prompt ->
+        form.simplified.prompts.forEachIndexed { index, prompt ->
             val box = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(4), dp(8), dp(4), dp(4))
@@ -162,7 +162,7 @@ class EvaluationPanel(private val b: EvaluationActivityBinding) {
             b.questions.addView(box)
             divider()
         }
-        message("只生成 A 和 B。保存前可预览每道题的评分。")
+        message("评分范围 A～D，各组平均等级不低于 C。可预览每道题的评分，或转为手动调整。")
     }
 
     private fun manualQuestions(uniform: Boolean) {
@@ -195,8 +195,8 @@ class EvaluationPanel(private val b: EvaluationActivityBinding) {
             orientation = LinearLayout.VERTICAL
             background = shape(attr.colorPrimaryContainer, 22)
             setPadding(dp(20), dp(18), dp(20), dp(18))
-            addView(label("每门课随机一项 B，其余 A", 17, attr.colorOnPrimaryContainer))
-            addView(label("将替换所有课程的评分，保留教务系统中已保存的文字意见。逐门核对保存结果后，自动提交全部课程。",
+            addView(label("每组随机一项 B，其余 A", 17, attr.colorOnPrimaryContainer))
+            addView(label("教师和教材分别评分。默认保留已保存的评分和文字意见，未保存的草稿将舍弃。逐门核对后自动提交，提交后无法修改。",
                 14, attr.colorOnPrimaryContainer).apply { setPadding(0, dp(8), 0, 0) })
         }
         b.questions.addView(box, MATCH_PARENT, WRAP_CONTENT)

@@ -38,15 +38,16 @@ class EvaluationTest {
 
     @Test fun allSimpleCombinationsAreBoundedAndNeverFlat() {
         val f = form(count = 17)
-        assertEquals(5, EvaluationScoring.prompts.size)
+        assertEquals(5, f.simplified.prompts.size)
         for (combination in 0 until 3125) {
             var n = combination
             val answers = List(5) { (n % 5).also { n /= 5 } }
             val result = EvaluationScoring.simple(f, answers)
             assertEquals(17, result.size)
-            assertTrue(result.all { it.endsWith("-0") || it.endsWith("-1") })
-            assertTrue(result.any { it.endsWith("-0") })
-            assertTrue(result.any { it.endsWith("-1") })
+            val ranks = result.map { it.substringAfterLast('-').toInt() }
+            assertTrue(ranks.all { it in 0..3 })
+            assertTrue(ranks.average() <= 2)
+            assertNull(f.ratingError(result))
         }
     }
 
@@ -54,10 +55,46 @@ class EvaluationTest {
         val f = form()
         val answers = listOf(0, 4, 0, 4, 0)
         val ratings = EvaluationScoring.simple(f, answers)
-        assertEquals(listOf("a-0-1", "a-1-0", "a-2-1", "a-3-0", "a-4-1"), ratings)
+        assertEquals(listOf("a-0-3", "a-1-0", "a-2-3", "a-3-0", "a-4-3"), ratings)
         assertEquals(ratings.reversed(), EvaluationScoring.simple(f.copy(criteria = f.criteria.reversed()), answers))
         assertEquals(ratings, EvaluationScoring.simple(f, listOf(0, 4, 4, 4, 0)))
         assertEquals("a-2-0", EvaluationScoring.simple(f, listOf(0, 4, 2, 4, 0))[2])
+    }
+
+    @Test fun courseWordingSelectsPromptsAndTheRightAnswerForEachRow() {
+        fun questionnaire(vararg questions: String): EvaluationForm {
+            val f = form(count = questions.size)
+            return f.copy(criteria = f.criteria.mapIndexed { i, row ->
+                row.copy(title = questions[i], group = if (questions[i].startsWith("教材")) "教材" else "教师")
+            })
+        }
+        fun labels(f: EvaluationForm) = f.criteria.indices.map { f.simplified.basis(it) }
+        val lab = questionnaire("实验材料准备", "课前预习检查", "实验操作前的安全教育",
+            "实验原理讲解和步骤示范", "发现实验错误并及时纠正", "实验报告批改", "掌握实验操作", "加深对原理的理解")
+        assertEquals(listOf("准备与安全", "实验要求", "准备与安全", "原理与示范", "纠错与反馈",
+            "纠错与反馈", "实验收获", "实验收获"), labels(lab))
+        val sport = questionnaire("场地和器材", "动作要领示范", "考勤", "纠正动作错误",
+            "我掌握了所学运动", "教材有助于掌握技能", "教材内容准确", "教材编排清晰")
+        assertEquals(listOf("场地与器材", "示范与掌握", "训练要求", "指导与纠错", "示范与掌握",
+            "教材体验", "教材体验", "教材体验"), labels(sport))
+        val low = sport.simplified.grades(listOf(4, 4, 2, 3, 0))
+        val high = sport.simplified.grades(listOf(4, 4, 2, 3, 4))
+        assertEquals(low.take(5), high.take(5))
+        assertTrue(low.takeLast(3).any { it.endsWith("-3") })
+        assertNotEquals(low.takeLast(3), high.takeLast(3))
+        val practice = questionnaire("实习任务量", "实习指导", "现场答疑", "实践准备", "提高实践能力")
+        assertEquals(listOf("实践要求", "实践指导", "跟进与反馈", "实践准备", "实践收获"), labels(practice))
+        val lecture = questionnaire("明确考核方法", "讲课清晰，吸引兴趣", "了解学科前沿", "独立思考", "新出现的未知项目")
+        assertEquals(listOf("教学水平", "教学水平", "学术水平", "学习收获", "教学体验综合"), labels(lecture))
+    }
+
+    @Test fun allFourGradesAreReachableAndUnknownScalesCannotBeInferred() {
+        val f = form()
+        val grades = f.simplified.grades(listOf(4, 3, 1, 0, 2))
+        assertEquals(setOf("0","1","2","3"), grades.map { it.substringAfterLast('-') }.toSet())
+        val unknown = f.copy(criteria = f.criteria.map { it.copy(choices = it.choices.take(4)) })
+        assertFalse(unknown.canSimplify)
+        assertTrue(runCatching { EvaluationScoring.simple(unknown, List(5) { 0 }) }.isFailure)
     }
 
     @Test fun autoUsesTheActualValueOfExactlyOneRandomSecondChoicePerCourse() {
@@ -101,6 +138,32 @@ class EvaluationTest {
         for (course in site.forms.values) {
             assertEquals(1, course.ratings.count { it.endsWith("-1") })
             assertEquals("意见" + course.current, course.note)
+        }
+    }
+
+    @Test fun validationComparesChoiceRanksAndDoesNotSendAUniformSection() = runBlocking {
+        val site = Simulated()
+        val initial = form(count = 7)
+        val mixed = initial.copy(criteria = initial.criteria.mapIndexed { index, question ->
+            question.copy(group = if (index % 2 == 0) "教师" else "教材")
+        })
+        val uniformBook = mixed.criteria.mapIndexed { i, q -> q.choices[if (i == 2) 0 else 1].value }
+        assertTrue(mixed.ratingError(uniformBook)!!.contains("教材"))
+        val result = runCatching { EvaluationSession(site).save(mixed, uniformBook, "") }
+        assertTrue(result.isFailure)
+        assertTrue(site.requests.isEmpty())
+    }
+
+    @Test fun interruptedRunResumesWithoutOverwritingSavedGradesUnlessRequested() = runBlocking {
+        for (replace in listOf(false, true)) {
+            val site = Simulated()
+            val initial = site.forms.getValue("a")
+            val prior = initial.copy(ratings = initial.criteria.map { it.choices[2].value })
+            site.forms["a"] = prior
+            EvaluationSession(site).automatic(prior, replace) { _, _ -> }
+            assertEquals(replace, "save:a" in site.requests)
+            if (!replace) assertEquals(prior.ratings, site.forms.getValue("a").ratings)
+            assertEquals(1, site.requests.count { it == "submit" })
         }
     }
 

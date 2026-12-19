@@ -1,6 +1,5 @@
 package cn.ifafu.ifafu.ui.main
 
-import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.view.MenuItem
@@ -30,7 +29,6 @@ import cn.ifafu.ifafu.ui.score.ScoreViewModel
 import cn.ifafu.ifafu.ui.setting.SettingActivity
 import cn.ifafu.ifafu.ui.view.LoadingDialog
 import cn.ifafu.ifafu.util.ButtonUtils
-import cn.ifafu.ifafu.util.ThemeManager
 import cn.ifafu.ifafu.util.ThemePreferences
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
@@ -169,10 +167,6 @@ class MainActivity : BaseActivity() {
             Constants.REQUEST_LOGIN -> if (resultCode == RESULT_OK) {
                 viewModel.addAccountSuccess()
             }
-            Constants.ACTIVITY_SETTING -> if (resultCode == Activity.RESULT_OK) {
-                ThemeManager.apply(this)
-                recreate()
-            }
             else -> super.onActivityResult(requestCode, resultCode, data)
         }
     }
@@ -241,10 +235,7 @@ class MainActivity : BaseActivity() {
         binding.drawerMain.closeDrawer(GravityCompat.START)
         when (item.itemId) {
             R.id.menu_user_management -> viewModel.showMultiUserDialog()
-            R.id.menu_setting -> startActivityForResult(
-                Intent(this, SettingActivity::class.java),
-                Constants.ACTIVITY_SETTING,
-            )
+            R.id.menu_setting -> startActivity(Intent(this, SettingActivity::class.java))
             R.id.menu_upgrade -> cn.ifafu.ifafu.update.GitHubUpdateChecker.check(this)
             else -> menuHandler.handle(MenuVO(item.itemId, 0, item.title.toString()))
         }

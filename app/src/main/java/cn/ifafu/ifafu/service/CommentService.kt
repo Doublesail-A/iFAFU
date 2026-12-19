@@ -10,25 +10,28 @@ import cn.ifafu.ifafu.service.mapper.CommentCommitMapperProvider
 import cn.ifafu.ifafu.service.mapper.CommentListMapperProvider
 import javax.inject.Inject
 
+class EvaluationStart(val url: String, val html: String, val items: List<CommentItem>)
+
 class CommentService @Inject constructor(
     private val zfHttpClient: ZFHttpClient,
 ) {
 
-    suspend fun getCommentList(user: User): IFResponse<List<CommentItem>> {
+    suspend fun openEvaluation(user: User): IFResponse<EvaluationStart> {
         val mapper = CommentListMapperProvider.get(user.school)
         return zfHttpClient.ensureLogin(user) {
             val baseUrl = ZfUrlProvider.getUrl(ZFApiEnum.BASE, user)
             val commentListUrl = ZfUrlProvider.getUrl(ZFApiEnum.COMMENT, user)
             val refererUrl = ZfUrlProvider.getUrl(ZFApiEnum.MAIN, user)
-            val response = zfHttpClient.get(commentListUrl, refererUrl)
-            zfHttpClient.responseToHtml(response, checkLogin = true, checkAlert = false) { html ->
-                mapper.map(html).apply {
-                    // 将Url补充为完整地址
-                    peekData {
-                        it.map { item ->
-                            item.commentFullUrl = if (item.formValue != null) commentListUrl else baseUrl + item.commentFullUrl
-                        }
+            zfHttpClient.get(commentListUrl, refererUrl).use { response ->
+                if (response.code == 401 || response.code == 403) return@use IFResponse.noAuth()
+                if (!response.isSuccessful) return@use IFResponse.failure("暂时无法读取评教表，请稍后重试。")
+                zfHttpClient.responseToHtml(response, checkLogin = true, checkAlert = false) { html ->
+                    val mapped = mapper.map(html)
+                    val items = mapped.data ?: return@responseToHtml IFResponse.failure(mapped.code, mapped.message)
+                    items.forEach { item ->
+                        item.commentFullUrl = if (item.formValue != null) commentListUrl else baseUrl + item.commentFullUrl
                     }
+                    IFResponse.success(EvaluationStart(commentListUrl, html, items))
                 }
             }
         }
@@ -53,8 +56,8 @@ class CommentService @Inject constructor(
                 referer = commentListUrl,
                 map = param
             )
-            zfHttpClient.responseToHtml(response, checkAlert = false) { html ->
-                mapper.map(html)
+            zfHttpClient.responseToHtml(response, checkAlert = false) { reply ->
+                mapper.map(reply)
             }
         }
     }

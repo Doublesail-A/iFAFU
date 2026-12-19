@@ -122,10 +122,13 @@ object ScheduleWidget {
     @SuppressLint("RestrictedApi")
     internal fun palette(context: Context, events: List<ScheduleEvent>, now: Long): Colors {
         val mode = ThemePreferences.getTheme(context)
-        if (mode == GlobalSetting.THEME_SYSTEM || Build.VERSION.SDK_INT < 31) {
-            val themed = DynamicColors.wrapContextIfAvailable(ContextThemeWrapper(context, R.style.AppTheme))
+        val preset = ThemePreferences.preset(mode)
+        if (preset != null || mode == GlobalSetting.THEME_SYSTEM || Build.VERSION.SDK_INT < 31) {
+            val themed = if (preset != null) ContextThemeWrapper(context, preset.style)
+                else DynamicColors.wrapContextIfAvailable(ContextThemeWrapper(context, R.style.AppTheme))
             fun color(attr: Int) = MaterialColors.getColor(themed, attr, "desktop widget")
-            return Colors(color(com.google.android.material.R.attr.colorSurfaceVariant),
+            return Colors(color(if (preset != null) com.google.android.material.R.attr.colorSurfaceContainerLow
+                else com.google.android.material.R.attr.colorSurfaceVariant),
                 color(com.google.android.material.R.attr.colorOnSurface),
                 color(com.google.android.material.R.attr.colorOnSurfaceVariant),
                 color(com.google.android.material.R.attr.colorPrimary),

@@ -35,7 +35,9 @@ object TimetableWallpaper {
             }
             require(candidate.renameTo(destination)) { "无法保存背景" }
             ThemePreferences.setWallpaperSeed(context, seed)
-            ThemePreferences.setTheme(context, GlobalSetting.THEME_WALLPAPER)
+            if (ThemePreferences.preset(ThemePreferences.getTheme(context)) == null) {
+                ThemePreferences.setTheme(context, GlobalSetting.THEME_WALLPAPER)
+            }
         } finally {
             candidate.delete()
         }

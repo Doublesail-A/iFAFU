@@ -8,7 +8,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
-import android.webkit.WebViewClient
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -16,21 +16,16 @@ import androidx.test.platform.app.InstrumentationRegistry
 import cn.ifafu.ifafu.R
 import cn.ifafu.ifafu.databinding.EvaluationActivityBinding
 import cn.ifafu.ifafu.ui.comment.*
-import org.json.JSONArray
-import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 @RunWith(AndroidJUnit4::class)
 class EvaluationFormTest {
     private val ins = InstrumentationRegistry.getInstrumentation()
     private val ctx = ins.targetContext
-    private val script = ctx.assets.open("evaluation.js").bufferedReader().use { it.readText() }
     private val names = listOf("准时上下课，认真管理课堂纪律。", "授课时重点突出，难点分析透彻。",
         "授课内容丰富，注重理论联系实际并适当前沿拓展。", "老师鼓励学生提出问题，并能及时给予解答。",
         "教师的讲解、提问能有效引导我们独立思考，提高分析解决问题的能力。", "老师及时批改作业并给予反馈。",
@@ -56,7 +51,7 @@ class EvaluationFormTest {
         }.joinToString("")
         val save = if (legacy) " 提 交 " else " 保 存 "
         return """<html><head><meta charset="utf-8"></head><body>
-            <form onsubmit="return false">$selector
+            <form method="post"><input type="hidden" name="__VIEWSTATE" value="abc/+="/>$selector
             <table id="DataGrid1">$rows</table>
             <textarea name="pjxx">保留意见</textarea>
             <input type="submit" name="Button1" value="$save" onclick="window.saved=true;return false">
@@ -65,53 +60,28 @@ class EvaluationFormTest {
     }
 
     private fun testForm(legacy: Boolean) {
-        val ready = CountDownLatch(1)
-        lateinit var web: WebView
-        ins.runOnMainSync {
-            web = WebView(ctx)
-            web.settings.javaScriptEnabled = true
-            web.settings.blockNetworkLoads = true
-            web.webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView, url: String) { ready.countDown() }
-            }
-            web.loadDataWithBaseURL("https://fixture.invalid/grades?xh=test", fixture(legacy), "text/html", "UTF-8", null)
+        val url = "https://fixture.invalid/grades?xh=test".toHttpUrl()
+        val page = EvaluationPage(url, fixture(legacy),
+            if (legacy) courses.mapIndexed { i, c -> if (i == 0) c.copy(id = url.toString()) else c } else null)
+        val f = page.evaluation
+        assertEquals(courses.map { it.title }, f.courses.map { it.title })
+        assertEquals(names, f.criteria.map { it.title })
+        assertTrue(f.canGenerate)
+        val grades = EvaluationScoring.simple(f, listOf(3, 4, 2, 4, 2))
+        val params = page.save(grades, "有帮助")
+        assertEquals("有帮助", params["pjxx"])
+        assertEquals("abc/+=", params["__VIEWSTATE"])
+        assertFalse(params.containsKey("Button2"))
+        assertTrue(params.containsKey("Button1"))
+        assertEquals(grades, f.criteria.map { params[it.key] })
+        assertTrue(runCatching { page.submit() }.isFailure)
+        if (!legacy) {
+            val change = page.changeCourse("b")
+            assertEquals("b", change["pjkc"])
+            assertEquals("pjkc", change["__EVENTTARGET"])
+            assertFalse(change.containsKey("Button1") || change.containsKey("Button2"))
+            assertEquals("保留意见", change["pjxx"])
         }
-        fun js(expression: String): JSONObject {
-            val done = CountDownLatch(1)
-            var answer = ""
-            ins.runOnMainSync { web.evaluateJavascript(expression) { answer = it; done.countDown() } }
-            assertTrue(done.await(5, TimeUnit.SECONDS))
-            return JSONObject(answer)
-        }
-        fun read() = js("($script)('read',{legacy:$legacy,target:'a'})").toEvaluation(if (legacy) courses else null)
-        try {
-            assertTrue(ready.await(12, TimeUnit.SECONDS))
-            val f = read()
-            assertEquals(courses, f.courses)
-            assertEquals(names, f.criteria.map { it.title })
-            assertTrue(f.canGenerate)
-            val grades = EvaluationScoring.simple(f, listOf(3, 4, 2, 4, 2))
-            val payload = f.snapshot().put("legacy", legacy).put("values", JSONArray(grades)).put("note", "有帮助")
-            val save = "($script)('save',$payload)"
-            assertTrue(js("document.forms[0].Button1.disabled=true; $save").getBoolean("wait"))
-            assertTrue(js("document.forms[0].Button1.disabled=false; $save").getBoolean("sent"))
-            val result = js("({saved:!!window.saved,finalized:!!window.finalized,notes:document.forms[0].pjxx.value})")
-            assertTrue(result.getBoolean("saved"))
-            assertFalse(result.getBoolean("finalized"))
-            assertEquals("有帮助", result.getString("notes"))
-            val verified = read()
-            assertEquals(grades, verified.ratings)
-            assertTrue(js(save).has("error")) // stale snapshot must not overwrite newer values
-            val submit = "($script)('submit'," + verified.snapshot().put("legacy", legacy) + ")"
-            assertTrue(js(submit).has("error"))
-            if (!legacy) {
-                assertTrue(js("document.forms[0].Button2.disabled=false; $submit").getBoolean("sent"))
-                assertTrue(js("({finalized:!!window.finalized})").getBoolean("finalized"))
-                assertTrue(js("($script)('select',{target:'b'})").getBoolean("sent"))
-                assertEquals("b", js("({course:window.selected})").getString("course"))
-                assertTrue(js(submit).has("error"))
-            }
-        } finally { ins.runOnMainSync { web.destroy() } }
     }
 
     @Test fun dropdownFormSavesPostedScoresAndGatesFinalSubmission() = testForm(false)
@@ -185,6 +155,24 @@ class EvaluationFormTest {
                 assertEquals(labels[4], d.manual[4]) // changing simple answers keeps explicit manual edits
                 assertTrue(drafts.draft(form.copy(current = "b")).manual.all { it == "" })
                 assertSame(d, drafts.draft(form))
+                drafts.courses.clear()
+                val practical = form.copy(current = "b", criteria = questions.mapIndexed { i, q ->
+                    q.copy(title = listOf("实验设备准备", "实验原理和操作示范", "实验报告批改",
+                        "实验安全教育", "预习检查", "掌握实验操作").getOrElse(i) { "教材内容" },
+                        group = if (i >= 6) "教材" else "教师")
+                })
+                val fresh = drafts.draft(practical)
+                panel.render(fresh, EvaluationMode.SIMPLE)
+                fun prompt(i: Int) = ((b.questions.getChildAt(i * 2) as LinearLayout).getChildAt(0) as TextView).text
+                assertEquals("准备与安全", prompt(0).toString())
+                assertEquals("教材体验", prompt(4).toString())
+                assertFalse(b.action.isEnabled)
+                listOf(4, 3, 2, 4, 0).forEachIndexed { i, option -> fresh.answer(i, option) }
+                panel.render(fresh, EvaluationMode.SIMPLE)
+                assertTrue(b.preview.isEnabled)
+                assertTrue(fresh.manual.takeLast(3).contains("合格"))
+                assertFalse(fresh.manual.contains("不合格"))
+                picture("lab")
                 drafts.courses.clear()
             }
         }

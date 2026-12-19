@@ -1,7 +1,7 @@
 package cn.ifafu.ifafu.repository
 
 import androidx.annotation.WorkerThread
-import cn.ifafu.ifafu.bean.bo.CommentItem
+import cn.ifafu.ifafu.service.EvaluationStart
 import cn.ifafu.ifafu.bean.dto.IFResponse
 import cn.ifafu.ifafu.bean.vo.Resource
 import cn.ifafu.ifafu.db.dao.UserDao
@@ -17,11 +17,11 @@ class CommentRepository @Inject constructor(
 ) {
 
     @WorkerThread
-    suspend fun getCommentList(): Resource<List<CommentItem>> =
+    suspend fun openEvaluation(): Resource<EvaluationStart> =
         withContext(Dispatchers.IO) {
             try {
                 val user = userDao.getUsingUser()!!
-                val response = service.getCommentList(user)
+                val response = service.openEvaluation(user)
                 if (response.code == IFResponse.SUCCESS) {
                     Resource.Success(response.data!!)
                 } else {

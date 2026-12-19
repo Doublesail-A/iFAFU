@@ -167,3 +167,7 @@
 -keep class kotlinx.coroutines.BuildersKt { public *; }
 -keep class kotlinx.coroutines.BuildersKt__BuildersKt { public *; }
 -keep class androidx.room.Room { public *; }
+-keep class okhttp3.HttpUrl { public static final okhttp3.HttpUrl$Companion Companion; }
+-keep class okhttp3.HttpUrl$Companion { public okhttp3.HttpUrl get(java.lang.String); }
+-keep class okhttp3.OkHttpClient { public <init>(); }
+-keep class androidx.core.graphics.ColorUtils { public static double calculateContrast(int, int); }
