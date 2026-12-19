@@ -13,7 +13,7 @@ import cn.ifafu.ifafu.ui.examlist.ExamListActivity
 import cn.ifafu.ifafu.ui.score.ScoreActivity
 import cn.ifafu.ifafu.ui.timetable.TimetableActivity
 import cn.ifafu.ifafu.ui.web.WebActivity
-import cn.ifafu.ifafu.ui.comment.CommentActivity
+import cn.ifafu.ifafu.ui.comment.EvaluationActivity
 
 class MainMenuHandler(private val context: Context) {
 
@@ -45,7 +45,7 @@ class MainMenuHandler(private val context: Context) {
                 context.startActivity(intent)
             }
             R.id.menu_comment -> {
-                startActivityByClazz(CommentActivity::class.java)
+                startActivityByClazz(EvaluationActivity::class.java)
             }
             R.id.menu_about_ifafu ->
                 startActivityByClazz(AboutActivity::class.java)

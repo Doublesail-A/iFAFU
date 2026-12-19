@@ -353,19 +353,14 @@ public class TimetableView extends GridLayout {
         itemView.setGravity(Gravity.CENTER);
         itemView.setTextAlignment(TEXT_ALIGNMENT_CENTER);
         itemView.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.min(11F, config.itemTextSize));
-        itemView.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-        itemView.setLineSpacing(0F, 0.98F);
+        itemView.getPaint().setFakeBoldText(true);
+        itemView.setLineSpacing(0F, 0.92F);
         String text = item.name;
         if (item.address != null && !item.address.isEmpty()) {
             text += "\n" + item.address;
         }
         int courseColor = item.agenda ? item.customColor : config.colorPool.getColor(item.name);
-        android.text.SpannableString label = new android.text.SpannableString(text);
-        if (text.length() > item.name.length()) {
-            label.setSpan(new android.text.style.RelativeSizeSpan(0.92F), item.name.length() + 1,
-                    text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        }
-        itemView.setText(label);
+        itemView.setText(text);
         itemView.setMaxLines(item.agenda ? 6 : Math.max(2, Math.min(6, item.nodeCount * 2)));
         itemView.setEllipsize(TextUtils.TruncateAt.END);
         TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
@@ -377,7 +372,7 @@ public class TimetableView extends GridLayout {
         );
         itemView.setTag(item);
         applyCourseAppearance(item, itemView, courseColor);
-        itemView.setPadding(item.agenda ? dp1 : 2 * dp1, dp4, item.agenda ? dp1 : 2 * dp1, dp4);
+        itemView.setPadding(item.agenda ? dp1 : dp4, dp4, item.agenda ? dp1 : dp4, dp4);
         itemView.setContentDescription(text);
         if (clickListener != null) {
             itemView.setOnClickListener(v -> clickListener.onClick(v, item));

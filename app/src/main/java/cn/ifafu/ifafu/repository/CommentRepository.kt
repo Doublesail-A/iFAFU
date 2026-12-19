@@ -33,27 +33,11 @@ class CommentRepository @Inject constructor(
             }
         }
 
-    suspend fun autoComment(commentItem: CommentItem): Resource<Unit> =
+    suspend fun commit(expected: Set<String>): Resource<Unit> =
         withContext(Dispatchers.IO) {
             try {
                 val user = userDao.getUsingUser()!!
-                val response = service.autoComment(user, commentItem)
-                if (response.code == IFResponse.SUCCESS) {
-                    Resource.Success(Unit)
-                } else {
-                    Resource.Failure(response.message)
-                }
-            } catch (e: Exception) {
-                Timber.e(e)
-                Resource.Failure(e)
-            }
-        }
-
-    suspend fun commit(): Resource<Unit> =
-        withContext(Dispatchers.IO) {
-            try {
-                val user = userDao.getUsingUser()!!
-                val response = service.commit(user)
+                val response = service.commit(user, expected)
                 if (response.code == IFResponse.SUCCESS) {
                     Resource.Success(Unit)
                 } else {

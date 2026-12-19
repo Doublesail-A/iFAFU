@@ -5,12 +5,12 @@ import java.util.regex.Pattern
 
 class CommentCommitMapper : ICommentCommitMapper {
     override fun map(html: String): IFResponse<Unit> {
-        val pattern = Pattern.compile("alert\\('.*'\\);")
+        val pattern = Pattern.compile("alert\\('[^']*'\\);")
         val matcher = pattern.matcher(html)
         return if (matcher.find()) {
             var alertMessage = matcher.group()
             alertMessage = alertMessage.substring(7, alertMessage.length - 3)
-            if (alertMessage.contains("完成评价")) {
+            if (alertMessage.trim().trimEnd('！', '!', '。') in setOf("完成评价", "提交成功", "评价成功", "评教成功")) {
                 IFResponse.success(Unit)
             } else {
                 IFResponse.failure(alertMessage)

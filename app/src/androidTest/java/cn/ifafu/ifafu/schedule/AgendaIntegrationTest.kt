@@ -102,7 +102,7 @@ class AgendaIntegrationTest {
         instrumentation.runOnMainSync {
             val view = TimetableView(ContextThemeWrapper(context, R.style.AppTheme))
             view.setTimeText(arrayOf("8:00","8:50","9:55","10:45","11:35","14:00","14:50","15:50","16:40","18:25","19:15","20:05"))
-            val course = TimetableItem().apply { name = "课程"; dayOfWeek = 2; startNode = 1; nodeCount = 2; startMinute = 480; endMinute = 575 }
+            val course = TimetableItem().apply { name = "课程"; address = "创104"; dayOfWeek = 2; startNode = 1; nodeCount = 2; startMinute = 480; endMinute = 575 }
             val agenda = TimetableItem().apply { name = "读书会"; dayOfWeek = 2; startNode = 1; nodeCount = 1; startMinute = 500; endMinute = 550; this.agenda = true; customColor = 0xffedabc2.toInt() }
             view.setItems(listOf(course, agenda))
             view.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1800, View.MeasureSpec.EXACTLY))
@@ -110,6 +110,12 @@ class AgendaIntegrationTest {
             val children = (0 until view.childCount).map { view.getChildAt(it) }.filter { it.tag is TimetableItem }
             val courseView = children.single { it.tag === course }; val agendaView = children.single { it.tag === agenda }
             assertTrue(courseView.right <= agendaView.left)
+            val label = courseView as TextView
+            assertTrue(label.paint.isFakeBoldText)
+            assertEquals(0.92f, label.lineSpacingMultiplier, 0.001f)
+            assertEquals("课程\n创104", label.text.toString())
+            assertTrue((label.text as? android.text.Spanned)?.getSpans(
+                0, label.text.length, android.text.style.RelativeSizeSpan::class.java).isNullOrEmpty())
             assertTrue(courseView.width > agendaView.width)
             assertTrue(agendaView.height > 0)
             assertTrue(agendaView.top >= courseView.top)

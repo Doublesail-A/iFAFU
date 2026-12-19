@@ -51,9 +51,6 @@
             android:name=".ui.examlist.ExamListActivity"
             android:launchMode="singleTask" />
         <activity
-            android:name=".ui.comment.CommentActivity"
-            android:launchMode="singleTask" />
-        <activity
             android:name=".ui.web.WebActivity"
             android:launchMode="singleTask" />
         <activity
@@ -127,7 +124,8 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Update visible timetable widget countdowns at minute and lesson boundaries while the display is on" />
         </service>
-        <activity android:name=".ui.comment.EvaluationActivity" android:exported="false" />
+        <activity android:name=".ui.comment.EvaluationActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" android:launchMode="singleTop" />
         <activity android:name=".schedule.BackupActivity" android:exported="false" />
         <activity android:name=".schedule.ScheduleToolsActivity" android:exported="false" />
         <receiver android:name=".schedule.ReminderReceiver" android:exported="false">

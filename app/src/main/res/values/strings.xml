@@ -76,8 +76,6 @@
     </string>
     <string name="score_data_empty">本学期暂无成绩信息</string>
 
-    <string name="comment_1">请根据实际教学体验逐项评价。使用同一组评分前，请确认它适用于相关课程。逐门保存后，请在教务页面核对并完成最终提交。</string>
-    <string name="comment_2">已自动完成教师评教！\n注意：为了确保一键评教系统不影响教师评教结果，iFAFU仅帮您完成了每个教师的评教，您可以点击列表中的对应教师修改评价，请您在确定提交您的评价后点击下方“提交最终评教”，提交后您的评价无法更改 ，望知悉！！（若出现漏评的情况，请联系开发者。）</string>
 
     <!--AboutActivity-->
     <string name="about_iFAFU">关于iFAFU</string>
@@ -225,7 +223,6 @@
     <string name="information_confirm_delete">确定删除</string>
     <string name="feed">投喂</string>
     <string name="refresh_score">刷新成绩</string>
-    <string name="one_button_comment">一键评教</string>
     <string name="close">关闭</string>
     <string name="login_xfb">登录学付宝</string>
     <string name="information_examine_center">审核中心</string>
