@@ -52,7 +52,7 @@ class ScheduleRepository @Inject constructor(
     private suspend fun termEvents(year: String, term: String): List<ScheduleEvent> {
         if (year.isBlank() || term.isBlank()) return emptyList()
         val courses = timetable.getCourses(year, term, GetCourseStrategy.LOCAL)
-        val setting = timetable.getTimetableSetting()
+        val setting = timetable.getTimetableSetting(year, term)
         val opening = timetable.getOpeningDay(year, term).getOpeningDay()
         val colors = CourseColorPalette.forCourses(context, db.newCourseDao.getAllCourses(setting.account).map { it.name })
         return ScheduleEvents.courses(courses, opening, setting) { colors.seedFor(it) }
@@ -78,8 +78,8 @@ class ScheduleRepository @Inject constructor(
             val user = db.userDao.getUsingUser()?.takeIf { it.account == account } ?: return@withLock
             val courses = db.newCourseDao.getAllCourses(account)
             val colors = CourseColorPalette.forCourses(context, courses.map { it.name })
-            val setting = timetable.getTimetableSetting()
             val courseEvents = courses.groupBy { it.year to it.term }.flatMap { (term, rows) ->
+                val setting = db.syllabusSettingDao.getTimetableSetting(account, term.first, term.second)
                 val (adjusted, opening) = timetable.cachedTerm(user, term.first, term.second, rows)
                 ScheduleEvents.courses(adjusted, opening, setting) { colors.seedFor(it) }
             }

@@ -112,7 +112,6 @@ class TimetableViewModel @Inject constructor(
         refreshAgenda()
         viewModelScope.launch {
             updateBackground()
-            updateTimetableSetting()
             repository.getTermOptionsResource()
                 .flowOn(Dispatchers.IO)
                 .catch { e -> Timber.e(e, "初始化课表失败") }
@@ -157,6 +156,8 @@ class TimetableViewModel @Inject constructor(
                 .collectLatest {
                     val selected = showingYearTerm.value
                     if (selected?.year != year || selected.term != term) return@collectLatest
+                    val setting = repository.getTimetableSetting(year, term)
+                    if (timetableSetting.value != setting) timetableSetting.value = setting
                     val opening = repository.getOpeningDay(year, term)
                     if (openingDay.value != opening) openingDay.value = opening
                     if (showLoading && !networkFailed) {
@@ -187,8 +188,9 @@ class TimetableViewModel @Inject constructor(
      */
     fun updateTimetableSetting() {
         viewModelScope.launch {
-            val setting = repository.getTimetableSetting()
-            timetableSetting.value = setting
+            val scope = showingYearTerm.value ?: return@launch
+            val setting = repository.getTimetableSetting(scope.year, scope.term)
+            if (scope == showingYearTerm.value && timetableSetting.value != setting) timetableSetting.value = setting
         }
     }
 

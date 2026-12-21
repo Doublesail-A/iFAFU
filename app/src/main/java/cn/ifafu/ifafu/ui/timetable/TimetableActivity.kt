@@ -129,6 +129,7 @@ class TimetableActivity : BaseActivity(), View.OnClickListener {
         super.onResume()
         contentBinding.root.removeCallbacks(minuteRefresh)
         mTimetablePageAdapter.refreshUrgency()
+        mViewModel.updateTimetableSetting()
         mViewModel.refreshAgenda()
         contentBinding.root.postDelayed(minuteRefresh, 60_000L - System.currentTimeMillis() % 60_000L)
     }
@@ -303,7 +304,9 @@ class TimetableActivity : BaseActivity(), View.OnClickListener {
     override fun onClick(v: View?) {
         when (v?.id) {
             R.id.settingMenu -> {
+                val current = mViewModel.openingDay.value
                 val intent = Intent(this, TimetableSettingActivity::class.java)
+                    .putExtra("year", current?.year).putExtra("term", current?.term)
                 startActivityForResult(intent, Constants.ACTIVITY_SYLLABUS_SETTING)
             }
             R.id.backgroundMenu -> {

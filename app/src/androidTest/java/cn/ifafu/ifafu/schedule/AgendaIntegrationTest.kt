@@ -43,9 +43,11 @@ class AgendaIntegrationTest {
         var db = JiaowuDatabase.getInstance(isolated)
         db.newCourseDao.saveCourses(NewCourse(id = 991001, account = "fixture", name = "保留课程", weeks = sortedSetOf(1, 2)))
         db.close()
-        // Version 18 has the same other tables; remove only the newly introduced table.
+        // Restore the pre-campus schema so this exercises both real migrations.
         android.database.sqlite.SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, 0).use {
-            it.execSQL("DROP TABLE agenda_item"); it.version = 18
+            it.execSQL("DROP TABLE agenda_item")
+            it.execSQL("ALTER TABLE SyllabusSetting DROP COLUMN campusOverride")
+            it.version = 18
         }
         db = JiaowuDatabase.getInstance(isolated)
         try {

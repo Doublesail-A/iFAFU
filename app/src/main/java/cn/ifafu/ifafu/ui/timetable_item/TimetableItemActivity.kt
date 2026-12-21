@@ -6,6 +6,9 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
+import cn.ifafu.ifafu.entity.SyllabusSetting
+import cn.ifafu.ifafu.schedule.hours
 import androidx.lifecycle.lifecycleScope
 import cn.ifafu.ifafu.R
 import cn.ifafu.ifafu.constant.WHAT_WRONG_WITH_IFAFU
@@ -34,8 +37,7 @@ class TimetableItemActivity : BaseActivity(), View.OnClickListener {
             course.weekday = options1 + 1
             course.beginNode = options2 + 1
             course.nodeLength = options3 + 1
-            val timeText = "${weeks[options1]} · 第${options2 + 1}–${options2 + options3 + 1}节"
-            binding.etCourseTime.text = timeText
+            updateCourseTime()
         }
             .setOutSideCancelable(false)
             .setCancelText("取消")
@@ -69,6 +71,7 @@ class TimetableItemActivity : BaseActivity(), View.OnClickListener {
     lateinit var repository: TimetableRepository
 
     private var course: NewCourse = NewCourse()
+    private var schedule: SyllabusSetting? = null
 
     companion object {
 
@@ -140,6 +143,7 @@ class TimetableItemActivity : BaseActivity(), View.OnClickListener {
                         local = true
                     )
                     editMode(true)
+                    schedule = repository.getTimetableSetting(course.year, course.term)
                     initCourseView(course)
                 }
                 CHECK -> {
@@ -157,6 +161,7 @@ class TimetableItemActivity : BaseActivity(), View.OnClickListener {
                     }
                     course = byId
                     editMode(false)
+                    schedule = repository.getTimetableSetting(course.year, course.term)
                     initCourseView(course)
                 }
                 else -> {
@@ -169,6 +174,8 @@ class TimetableItemActivity : BaseActivity(), View.OnClickListener {
 
         binding.weeksRv.adapter = mWeekAdapter
         binding.etCourseTime.setOnClickListener(this)
+        binding.etCourseName.doAfterTextChanged { updateCourseTime() }
+        binding.etCourseAddress.doAfterTextChanged { updateCourseTime() }
 
         initTimePicker()
         initToolbar()
@@ -189,18 +196,29 @@ class TimetableItemActivity : BaseActivity(), View.OnClickListener {
         }
     }
 
+    private fun updateCourseTime() {
+        val setting = schedule ?: return
+        val day = weeks[course.weekday.coerceIn(1, 7) - 1]
+        val period = day + " · 第" + course.beginNode + "–" + course.endNode + "节"
+        // Hidden edit fields can be empty while Android restores the activity.
+        val editing = binding.layoutCourseEdit.isVisible
+        val name = if (editing) binding.etCourseName.text.toString() else course.name
+        val room = if (editing) binding.etCourseAddress.text.toString() else course.classroom
+        val hours = setting.hours(course.beginNode, course.nodeLength, name, room)
+        val text = if (hours != null) period + "  " + hours.text() else period
+        binding.tvCourseTime.text = text
+        binding.etCourseTime.text = text
+    }
+
     private fun initCourseView(it: NewCourse) {
-        val weekday = it.weekday.coerceIn(1, 7)
-        val timeText = "${weeks[weekday - 1]} · 第${it.beginNode}–${it.endNode}节"
-        binding.tvCourseTime.text = timeText
         binding.tvCourseName.text = it.name
         binding.tvCourseTeacher.text = it.teacher
         binding.tvCourseAddress.text = it.classroom
 
-        binding.etCourseTime.text = timeText
         binding.etCourseName.setText(it.name)
         binding.etCourseTeacher.setText(it.teacher)
         binding.etCourseAddress.setText(it.classroom)
+        updateCourseTime()
 
         mWeekAdapter.weekList = it.weeks
         mWeekAdapter.notifyDataSetChanged()
@@ -256,6 +274,7 @@ class TimetableItemActivity : BaseActivity(), View.OnClickListener {
             else -> "课程详情"
         }
 
+        updateCourseTime()
         binding.toolBar.menu.findItem(R.id.timetable_menu_save)?.isVisible = edit
         binding.toolBar.menu.findItem(R.id.timetable_menu_delete)?.isVisible = !edit || agendaId != null
         binding.toolBar.menu.findItem(R.id.timetable_menu_edit)?.isVisible = !edit && !agendaMode

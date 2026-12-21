@@ -17,6 +17,7 @@ import cn.ifafu.ifafu.R
 import cn.ifafu.ifafu.databinding.TimetableActivitySettingBinding
 import cn.ifafu.ifafu.entity.SyllabusSetting
 import cn.ifafu.ifafu.ui.common.BaseActivity
+import cn.ifafu.ifafu.ui.setting.bindCampusPicker
 import cn.ifafu.ifafu.ui.view.adapter.syllabus_setting.*
 import com.afollestad.materialdialogs.MaterialDialog
 import com.afollestad.materialdialogs.color.colorChooser
@@ -53,6 +54,7 @@ class TimetableSettingActivity : BaseActivity() {
         setLightUiBar()
         binding.tbSyllabusSetting.setNavigationOnClickListener { finish() }
 
+        bindCampusPicker(binding.campusPicker)
         initRecycleView()
 
         mViewModel.setting.observe(this, { setting ->

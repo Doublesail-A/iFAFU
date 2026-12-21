@@ -7,6 +7,7 @@ import androidx.recyclerview.widget.RecyclerView
 import cn.ifafu.ifafu.bean.vo.OpeningDayVO
 import cn.ifafu.ifafu.bean.vo.TimetableVO
 import cn.ifafu.ifafu.entity.SyllabusSetting
+import cn.ifafu.ifafu.schedule.hours
 import cn.ifafu.ifafu.entity.AgendaItem
 import cn.ifafu.ifafu.ui.view.timetable.TimetableItem
 import cn.ifafu.ifafu.ui.view.timetable.TimetableView
@@ -75,14 +76,14 @@ class TimetablePageAdapter(
             colorPool = MaterialCourseColorPool(view, colors)
         }
         view.setTimeText(settings.getBeginTimeText().drop(1).toTypedArray())
-        val items = data?.getWeek(week).orEmpty().map { source ->
-            val first = settings.beginTime.getOrNull(source.startNode) ?: 0
-            val last = settings.beginTime.getOrNull(source.startNode + source.nodeCount - 1) ?: first
+        val items = data?.getWeek(week).orEmpty().mapNotNull { source ->
+            val hours = settings.hours(source.startNode, source.nodeCount, source.name, source.address.orEmpty())
+                ?: return@mapNotNull null
             TimetableItem().apply {
                 name = source.name; address = source.address; tag = source.tag
                 dayOfWeek = source.dayOfWeek; startNode = source.startNode; nodeCount = source.nodeCount
-                startMinute = first / 100 * 60 + first % 100
-                endMinute = last / 100 * 60 + last % 100 + settings.nodeLength
+                startMinute = hours.start
+                endMinute = hours.end
             }
         }.toMutableList()
         val dark = view.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES

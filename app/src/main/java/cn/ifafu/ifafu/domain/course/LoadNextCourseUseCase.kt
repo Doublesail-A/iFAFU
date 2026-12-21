@@ -43,7 +43,7 @@ class LoadNextCourseUseCase @Inject constructor(
             val courses = repository.getCourses(
                 op.year, op.term, GetCourseStrategy.NETWORK_IF_LOCAL_EMPTY
             )
-            val setting = repository.getTimetableSetting()
+            val setting = repository.getTimetableSetting(op.year, op.term)
             val currentWeek = repository.getOpeningDay(op.year, op.term).getCurrentWeek()
             return NextCourseVO.convert2(
                 courses, currentWeek, setting, op.year + "学年第" + op.term + "学期课表"

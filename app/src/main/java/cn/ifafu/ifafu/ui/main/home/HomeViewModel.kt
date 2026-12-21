@@ -111,8 +111,8 @@ class HomeViewModel @Inject constructor(
             val options = timetableRepository.getTermOptions()
             if (options == null) emptyList() else {
                 val opening = timetableRepository.getOpeningDay(options.selected.year, options.selected.term)
-                val setting = timetableRepository.getTimetableSetting()
                 val courses = timetableRepository.getCourses(options.selected.year, options.selected.term, GetCourseStrategy.NETWORK_IF_LOCAL_EMPTY)
+                val setting = timetableRepository.getTimetableSetting(options.selected.year, options.selected.term)
                 val colors = CourseColorPalette.forCourses(Utils.getApp(), courses.map { it.name })
                 seed = CourseSchedule.nextCourse(courses, opening.getOpeningDay(), setting)?.let { colors.seedFor(it.name) }
                 cn.ifafu.ifafu.schedule.ScheduleEvents.courses(courses, opening.getOpeningDay(), setting) { colors.seedFor(it) }

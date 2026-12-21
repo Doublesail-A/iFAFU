@@ -10,6 +10,7 @@ import cn.ifafu.ifafu.di.Ifafu
 import cn.ifafu.ifafu.entity.Holiday
 import cn.ifafu.ifafu.entity.NewCourse
 import cn.ifafu.ifafu.entity.SyllabusSetting
+import cn.ifafu.ifafu.schedule.Campus
 import cn.ifafu.ifafu.exception.Failure
 import cn.ifafu.ifafu.service.IFAFUService
 import cn.ifafu.ifafu.service.TimetableService
@@ -89,6 +90,7 @@ class TimetableRepository @Inject constructor(
             val data = resp.data
             if (resp.code == IFResponse.SUCCESS && data != null) {
                 courseDao.saveOptions(data.options)
+                courseDao.saveDefaultOptions(data.selected)
             }
             return@withContext data
         }
@@ -160,11 +162,17 @@ class TimetableRepository @Inject constructor(
         return resp.data ?: throw IllegalArgumentException("获取学期信息失败")
     }
 
-    suspend fun getTimetableSetting(): SyllabusSetting {
-        return withContext(Dispatchers.IO) {
+    suspend fun getTimetableSetting(year: String? = null, term: String? = null): SyllabusSetting =
+        withContext(Dispatchers.IO) {
             val account = getUsingAccount() ?: return@withContext SyllabusSetting()
-            syllabusSettingDao.getTimetableSetting(account)
+            val target = if (!year.isNullOrBlank() && !term.isNullOrBlank()) Term(year, term)
+                else courseDao.getOptions()?.selected
+            syllabusSettingDao.getTimetableSetting(account, target?.year.orEmpty(), target?.term.orEmpty())
         }
+
+    suspend fun changeCampus(account: String, campus: Campus?) = withContext(Dispatchers.IO) {
+        require(account.isNotBlank() && getUsingAccount() == account) { "当前账号已变更" }
+        syllabusSettingDao.changeCampus(account, campus)
     }
 
     suspend fun getCourseById(id: Int): NewCourse? {
@@ -218,7 +226,7 @@ class TimetableRepository @Inject constructor(
 
     suspend fun saveTimetableSetting(setting: SyllabusSetting) {
         withContext(Dispatchers.IO) {
-            syllabusSettingDao.saveSetting(setting)
+            syllabusSettingDao.saveDisplay(setting)
         }
     }
 

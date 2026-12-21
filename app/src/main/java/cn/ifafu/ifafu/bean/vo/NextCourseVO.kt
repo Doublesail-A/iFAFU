@@ -2,6 +2,7 @@ package cn.ifafu.ifafu.bean.vo
 
 import cn.ifafu.ifafu.entity.NewCourse
 import cn.ifafu.ifafu.entity.SyllabusSetting
+import cn.ifafu.ifafu.schedule.hours
 import cn.ifafu.ifafu.util.DateUtils
 import java.text.SimpleDateFormat
 import java.util.*
@@ -94,7 +95,7 @@ sealed class NextCourseVO(
             //计算下一节是第几节课
             val intTime: List<Int> = setting.beginTime
             //将课程按节数排列
-            val courseMap: MutableMap<Int, NewCourse> = HashMap()
+            val courseMap = sortedMapOf<Int, NewCourse>()
             for (course in todayCourses) {
                 for (i in course.beginNode..course.endNode) {
                     courseMap[i] = course
@@ -109,12 +110,10 @@ sealed class NextCourseVO(
             var afterClassTime = 0
             for ((i, course) in courseMap) {
                 currentNode++
+                val hours = setting.hours(course.beginNode, course.nodeLength, course.name, course.classroom) ?: continue
                 classTime = intTime[i]
-                afterClassTime = if (classTime % 100 + setting.nodeLength >= 60) {
-                    classTime + 100 - classTime % 100 + (classTime % 100 + setting.nodeLength % 100) % 60
-                } else {
-                    classTime + setting.nodeLength
-                }
+                val end = if (i == course.endNode) hours.end else classTime / 100 * 60 + classTime % 100 + setting.nodeLength
+                afterClassTime = end / 60 * 100 + end % 60
                 if (now < afterClassTime) {
                     courseInfo = course
                     break

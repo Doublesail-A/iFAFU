@@ -32,7 +32,7 @@ import cn.ifafu.ifafu.entity.*
         Holiday::class,
         AgendaItem::class
     ],
-    version = 19,
+    version = 20,
     exportSchema = true
 )
 @TypeConverters(
@@ -62,6 +62,12 @@ abstract class JiaowuDatabase : RoomDatabase() {
     abstract val agendaDao: AgendaDao
 
     companion object {
+        val migration_19_20 = object : Migration(19, 20) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE SyllabusSetting ADD COLUMN campusOverride TEXT")
+            }
+        }
+
         val migration_18_19 = object : Migration(18, 19) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("CREATE TABLE IF NOT EXISTS `agenda_item` (`id` TEXT NOT NULL, `account` TEXT NOT NULL, `title` TEXT NOT NULL, `date` TEXT NOT NULL, `startMinute` INTEGER NOT NULL, `endMinute` INTEGER NOT NULL, `location` TEXT NOT NULL, `notes` TEXT NOT NULL, `color` INTEGER NOT NULL, PRIMARY KEY(`id`))")
@@ -87,7 +93,8 @@ abstract class JiaowuDatabase : RoomDatabase() {
                     migration_15_16,
                     migration_16_17,
                     migration_17_18,
-                    migration_18_19
+                    migration_18_19,
+                    migration_19_20
                 )
                 .build()
         }

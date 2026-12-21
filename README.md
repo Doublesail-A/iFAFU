@@ -5,9 +5,9 @@
 采用 Material 3 界面，支持课程查询、个人日程、桌面小组件和本地提醒。
 
 <p align="center">
-  <a href="https://github.com/Doublesail-A/iFAFU/releases/latest"><strong>下载最新版 · 1.2.2</strong></a>
+  <a href="https://github.com/Doublesail-A/iFAFU/releases/latest"><strong>下载最新版 · 1.2.3</strong></a>
   &nbsp;·&nbsp;
-  <a href="docs/RELEASE-1.2.2.md">查看更新</a>
+  <a href="docs/RELEASE-1.2.3.md">查看更新</a>
   &nbsp;·&nbsp;
   <a href="docs/PROGRESS.md">了解课表与校历</a>
 </p>
@@ -35,6 +35,7 @@
 ## 功能
 
 - 查看课程表、成绩、选修和考试安排，主页突出显示今天接下来的事项。
+- 首次登录后按上课地点识别仓山或大学城校区。可在「软件设置」或「课表设置」手动切换。
 - 添加带日期、时间、地点、备注和颜色的个人日程，可与课程同时显示。
 - 桌面小组件支持 1×4、2×4、2×2 三种尺寸。当天结束后自动显示下一个有安排的日期。
 - 从侧栏「日程与课程备份」导出个人日程和手动课程，支持本机文件与 WebDAV 恢复。

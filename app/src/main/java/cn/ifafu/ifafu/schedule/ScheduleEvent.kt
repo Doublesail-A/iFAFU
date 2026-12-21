@@ -31,18 +31,17 @@ object ScheduleEvents {
             add(Calendar.DAY_OF_YEAR, -(get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY))
         }
         return courses.flatMap { course ->
-            val first = setting.beginTime.getOrNull(course.beginNode)
-            val last = setting.beginTime.getOrNull(course.endNode)
-            if (course.weekday !in 1..7 || course.beginNode < 1 || course.nodeLength < 1 ||
-                first == null || last == null) return@flatMap emptyList()
+            if (course.weekday !in 1..7) return@flatMap emptyList()
+            val hours = setting.hours(course.beginNode, course.nodeLength, course.name, course.classroom)
+                ?: return@flatMap emptyList()
             val subject = CourseColorPalette.identity(course.name)
             val scope = key(course.account + "|" + course.year + "|" + course.term)
             course.weeks.filter { it in 1..setting.weekCnt }.mapNotNull { week ->
                 val date = (sunday.clone() as Calendar).apply {
                     add(Calendar.DAY_OF_YEAR, (week - 1) * 7 + course.weekday - 1)
                 }
-                val start = (date.clone() as Calendar).apply { add(Calendar.MINUTE, first / 100 * 60 + first % 100) }.timeInMillis
-                val end = (date.clone() as Calendar).apply { add(Calendar.MINUTE, last / 100 * 60 + last % 100 + setting.nodeLength) }.timeInMillis
+                val start = (date.clone() as Calendar).apply { add(Calendar.MINUTE, hours.start) }.timeInMillis
+                val end = (date.clone() as Calendar).apply { add(Calendar.MINUTE, hours.end) }.timeInMillis
                 if (end <= start) return@mapNotNull null
                 ScheduleEvent(key(scope + "|" + subject + "|" + start + "|" + course.classroom),
                     subject, course.name, course.classroom,

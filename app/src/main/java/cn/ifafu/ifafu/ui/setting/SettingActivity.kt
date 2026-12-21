@@ -19,6 +19,7 @@ class SettingActivity : BaseActivity() {
         setContentView(binding.root)
         setLightUiBar()
         binding.tbSetting.setNavigationOnClickListener { finish() }
+        bindCampusPicker(binding.campusPicker)
         ThemePicker(binding).show(ThemePreferences.getTheme(this)) { mode ->
             if (mode == GlobalSetting.THEME_WALLPAPER && !TimetableWallpaper.file(this).exists()) {
                 showToast("请先在课程表中选择背景图片")

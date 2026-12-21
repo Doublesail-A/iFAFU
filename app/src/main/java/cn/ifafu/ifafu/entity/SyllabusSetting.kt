@@ -5,6 +5,7 @@ import android.graphics.Color
 import androidx.room.Entity
 import androidx.room.Ignore
 import androidx.room.PrimaryKey
+import cn.ifafu.ifafu.schedule.Campus
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -36,7 +37,17 @@ class SyllabusSetting {
     var statusDartFont = true //状态栏深色字体
     var isForceRefresh = false // 每次进入课表，自动刷新课表
     var parseType = 1 //1:本地解析   2：网络解析
-    var beginTime: List<Int> = intBeginTime[0]
+    var beginTime: List<Int> = Campus.CANGSHAN.starts
+    // Null keeps automatic detection active, even after changing display settings.
+    var campusOverride: String? = null
+
+    @Ignore
+    var detectedCampus: Campus? = null
+
+    fun applyCampus(detected: Campus?) {
+        detectedCampus = detected
+        beginTime = (Campus.fromPreference(campusOverride) ?: detected ?: Campus.CANGSHAN).starts
+    }
 
     @Ignore
     constructor(account: String) {
@@ -47,7 +58,7 @@ class SyllabusSetting {
 
     fun getBeginTimeText(): List<String> {
         return beginTime.map {
-            "%d:%02d".format(it / 100, it % 100)
+            "%d:%02d".format(Locale.ROOT, it / 100, it % 100)
         }.toList()
     }
 
@@ -71,6 +82,7 @@ class SyllabusSetting {
                 account == that.account &&
                 openingDay == that.openingDay &&
                 background == that.background &&
+                campusOverride == that.campusOverride && detectedCampus == that.detectedCampus &&
                 beginTime == that.beginTime
     }
 
@@ -92,16 +104,9 @@ class SyllabusSetting {
             themeColor,
             statusDartFont,
             isForceRefresh,
+            campusOverride,
+            detectedCampus,
             beginTime
-        )
-    }
-
-    companion object {
-        //0:本部上课时间  1:旗山上课时间
-        @JvmField
-        var intBeginTime = arrayOf(
-            listOf(0, 800, 850, 955, 1045, 1135, 1400, 1450, 1550, 1640, 1825, 1915, 2005),
-            listOf(0, 820, 910, 1010, 1100, 1150, 1410, 1500, 1555, 1645, 1825, 1915, 2005)
         )
     }
 }
